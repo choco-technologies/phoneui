@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nowoczesny Interfejs Telefonu (480x800)</title>
+    <!-- Tailwind CSS -->
+    <script src="../../assets/dmod.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome dla ikon -->
+    <link rel="stylesheet" href="../../assets/fonts/fa/css/all.min.css">
+    <!-- Google Fonts: Inter -->
+    <link href="../../assets/fonts/inter.css" rel="stylesheet">
+    
+    <style>
+        /* Ustawienia bazowe i wyśrodkowanie urządzenia */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 16px;
+            user-select: none;
+            overflow-x: hidden;
+        }
+
+        /* Obudowa telefonu dopasowana do ekranu 480x800 */
+        .phone-casing {
+            background: linear-gradient(145deg, #1e293b, #0f172a);
+            padding: 16px;
+            border-radius: 44px;
+            box-shadow: 
+                0 25px 50px -12px rgba(0, 0, 0, 0.7),
+                0 0 0 2px #334155,
+                inset 0 0 15px rgba(255, 255, 255, 0.05);
+            position: relative;
+        }
+
+        /* Przycisk zasilania z boku obudowy (do włączania wygaszacza) */
+        .power-button {
+            position: absolute;
+            right: -6px;
+            top: 140px;
+            width: 6px;
+            height: 60px;
+            background: #475569;
+            border-radius: 0 4px 4px 0;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .power-button:hover {
+            background: #64748b;
+        }
+        .power-button:active {
+            transform: translateX(-2px);
+        }
+
+        /* Główny ekran o dokładnej rozdzielczości 480x800 */
+        #phone-screen {
+            width: 480px;
+            height: 800px;
+            border-radius: 30px;
+            position: relative;
+            overflow: hidden;
+            background-color: #000;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.8);
+            /* Skalowanie na bardzo małych ekranach urządzeń mobilnych */
+            max-width: 100vw;
+        }
+
+        /* Animowana, nowoczesna tapeta */
+        .wallpaper {
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at 20% 20%, #3b82f6 0%, transparent 45%),
+                        radial-gradient(circle at 80% 30%, #8b5cf6 0%, transparent 50%),
+                        radial-gradient(circle at 40% 80%, #ec4899 0%, transparent 55%),
+                        linear-gradient(135deg, #090d16 0%, #1e1b4b 100%);
+            background-size: 150% 150%;
+            animation: gradientMove 15s ease infinite alternate;
+            transition: filter 0.4s ease, transform 0.4s ease;
+        }
+
+        @keyframes gradientMove {
+            0% { background-position: 0% 0%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 20% 100%; }
+        }
+
+        /* Efekt szkła (Glassmorphism) */
+        .glass {
+            background: rgba(15, 23, 42, 0.55);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+
+        .glass-light {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        /* Płynne przejścia ekranów */
+        .screen-layer {
+            position: absolute;
+            inset: 0;
+            transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+        }
+
+        /* Stany widoczności ekranów */
+        .view-hidden-right {
+            transform: translateX(100%);
+            opacity: 0;
+            pointer-events: none;
+        }
+        .view-hidden-left {
+            transform: translateX(-30%);
+            opacity: 0;
+            pointer-events: none;
+        }
+        .view-hidden-up {
+            transform: translateY(-100%);
+            opacity: 0;
+            pointer-events: none;
+        }
+        .view-hidden-scale {
+            transform: scale(0.88);
+            opacity: 0;
+            pointer-events: none;
+        }
+        .view-active {
+            transform: translate(0, 0) scale(1);
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        /* Ukrywanie paska przewijania */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* Animacja pulsującego tekstu na wygaszaczu */
+        @keyframes pulseSlow {
+            0%, 100% { opacity: 0.4; }
+            50% { opacity: 0.9; }
+        }
+        .animate-pulse-slow {
+            animation: pulseSlow 3s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Obudowa telefonu -->
+    <div class="phone-casing">
+        <!-- Fizyczny przycisk zasilania (blokada / wygaszacz) -->
+        <div class="power-button" onclick="toggleLockScreen()" title="Zablokuj / Odblokuj ekran"></div>
+
+        <!-- Ekran 480x800 -->
+        <div id="phone-screen" class="text-white select-none">
+            
+            <!-- Warstwa 0: Tapeta -->
+            <div id="wallpaper-layer" class="wallpaper"></div>
+
+            <!-- ==========================================
+                 1. PASEK STATUSU (GÓRA) - Zawsze na wierzchu
+                 ========================================== -->
+            <div id="status-bar" onclick="openQuickSettings()" 
+                 class="absolute top-0 left-0 right-0 h-10 px-5 flex items-center justify-between z-40 cursor-pointer hover:bg-white/5 transition-colors">
+                <!-- Lewa strona: Logo (ze szkicu: diament/romb) + Zegar -->
+                <div class="flex items-center space-x-2.5">
+                    <!-- Logo ze szkicu -->
+                    <div class="w-4 h-4 rotate-45 border-2 border-cyan-400 bg-cyan-400/20 flex items-center justify-center shadow-[0_0_8px_rgba(34,211,238,0.6)]">
+                        <div class="w-1.5 h-1.5 bg-white"></div>
+                    </div>
+                    <span id="status-clock" class="text-sm font-semibold tracking-wide">12:00</span>
+                    <!-- Małe ikony aktywnych powiadomień -->
+                    <div id="status-notif-dots" class="flex space-x-1 pl-1">
+                        <span class="w-1.5 h-1.5 rounded-full bg-blue-400"></span>
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                    </div>
+                </div>
+
+                <!-- Prawa strona: Szybkie ikony statusu (Wi-Fi, Zasięg, Bateria) -->
+                <div class="flex items-center space-x-3 text-xs text-slate-100">
+                    <i id="status-bt" class="fa-brands fa-bluetooth-b text-blue-400 hidden"></i>
+                    <i id="status-wifi" class="fa-solid fa-wifi text-white transition-opacity"></i>
+                    <div class="flex items-end space-x-0.5 h-3" title="Zasięg sieci 5G">
+                        <span class="w-1 h-1.5 bg-white rounded-sm"></span>
+                        <span class="w-1 h-2 bg-white rounded-sm"></span>
+                        <span class="w-1 h-2.5 bg-white rounded-sm"></span>
+                        <span class="w-1 h-3 bg-white rounded-sm"></span>
+                    </div>
+                    <div class="flex items-center space-x-1">
+                        <span class="text-[11px] font-medium">86%</span>
+                        <i class="fa-solid fa-battery-three-quarters text-emerald-400 text-sm"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ==========================================
+                 2. EKRAN GŁÓWNY (HOME SCREEN)
+                 ========================================== -->
+            <div id="home-screen" class="screen-layer view-active pt-14 pb-20 px-6 flex flex-col justify-between z-10">
+                
+                <!-- Górna sekcja: Duży zegar i data -->
+                <div class="mt-4 flex flex-col items-start">
+                    <div id="home-clock" class="text-7xl font-light tracking-tighter text-white drop-shadow-md">
+                        12:00
+                    </div>
+                    <div id="home-date" class="text-base font-medium text-indigo-200 mt-1 ml-1">
+                        Piątek, 27 Listopada
+                    </div>
+                    
+                    <!-- Widżet pogody -->
+                    <div class="mt-4 glass-light rounded-2xl px-4 py-2.5 flex items-center space-x-3 shadow-lg">
+                        <i class="fa-solid fa-cloud-sun text-amber-300 text-xl"></i>
+                        <div>
+                            <div class="text-sm font-semibold">18°C • Częściowe zachmurzenie</div>
+                            <div class="text-[11px] text-slate-300">Gdańsk / Banino</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Środkowa sekcja: Widżet Powiadomień (zgodnie ze szkicem - ramka z listą) -->
+                <div class="my-auto">
+                    <div class="flex items-center justify-between mb-2 px-1">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-300">Powiadomienia</span>
+                        <button onclick="clearNotifications()" class="text-xs text-cyan-300 hover:text-cyan-200 transition">Wyczyść</button>
+                    </div>
+                    <div id="home-notifications-list" class="space-y-2.5 max-h-[250px] overflow-y-auto no-scrollbar">
+                        <!-- Powiadomienia generowane dynamicznie przez JS -->
+                    </div>
+                </div>
+
+                <!-- Dolna sekcja: Pasek ulubionych aplikacji (Dock) + Przycisk otwarcia szuflady -->
+                <div class="glass rounded-3xl p-3 flex items-center justify-around shadow-xl">
+                    <button onclick="openApp('Telefon', 'fa-phone', 'bg-emerald-500')" class="w-13 h-13 p-3 rounded-2xl bg-emerald-500/90 hover:bg-emerald-400 flex items-center justify-center text-xl shadow-lg transition transform active:scale-90">
+                        <i class="fa-solid fa-phone"></i>
+                    </button>
+                    <button onclick="openApp('Wiadomości', 'fa-comment-dots', 'bg-blue-500')" class="w-13 h-13 p-3 rounded-2xl bg-blue-500/90 hover:bg-blue-400 flex items-center justify-center text-xl shadow-lg transition transform active:scale-90">
+                        <i class="fa-solid fa-comment-dots"></i>
+                    </button>
+                    <button onclick="openScreen('app-drawer')" class="w-13 h-13 p-3 rounded-2xl bg-white/20 hover:bg-white/30 flex items-center justify-center text-xl shadow-lg transition transform active:scale-90" title="Wszystkie aplikacje">
+                        <i class="fa-solid fa-grip"></i>
+                    </button>
+                    <button onclick="openApp('Przeglądarka', 'fa-compass', 'bg-indigo-500')" class="w-13 h-13 p-3 rounded-2xl bg-indigo-500/90 hover:bg-indigo-400 flex items-center justify-center text-xl shadow-lg transition transform active:scale-90">
+                        <i class="fa-solid fa-compass"></i>
+                    </button>
+                    <button onclick="openApp('Aparat', 'fa-camera', 'bg-rose-500')" class="w-13 h-13 p-3 rounded-2xl bg-rose-500/90 hover:bg-rose-400 flex items-center justify-center text-xl shadow-lg transition transform active:scale-90">
+                        <i class="fa-solid fa-camera"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- ==========================================
+                 3. MENU Z LISTĄ APLIKACJI (APP DRAWER)
+                 Zgodnie ze szkicem: Pasek SEARCH na górze + siatka ikon
+                 ========================================== -->
+            <div id="app-drawer" class="screen-layer view-hidden-right pt-12 pb-20 px-5 flex flex-col z-20 glass">
+                
+                <!-- Pasek wyszukiwania (SEARCH ze szkicu) -->
+                <div class="relative mb-5 mt-1">
+                    <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-slate-300 text-sm"></i>
+                    <input type="text" id="app-search-input" onfocus="showKeyboard()" oninput="filterApps(this.value)"
+                           placeholder="Szukaj aplikacji..." 
+                           class="w-full bg-white/15 border border-white/20 rounded-2xl py-2.5 pl-10 pr-4 text-sm text-white placeholder-slate-300 focus:outline-none focus:border-cyan-400 transition">
+                    <button id="clear-search-btn" onclick="clearSearch()" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-300 hover:text-white">
+                        <i class="fa-solid fa-circle-xmark"></i>
+                    </button>
+                </div>
+
+                <!-- Siatka aplikacji -->
+                <div id="apps-grid" class="grid grid-cols-4 gap-y-6 gap-x-3 overflow-y-auto no-scrollbar pb-4">
+                    <!-- Aplikacje generowane dynamicznie przez JS -->
+                </div>
+            </div>
+
+            <!-- ==========================================
+                 4. OKNO OTWARTEJ APLIKACJI (SYMULATOR)
+                 ========================================== -->
+            <div id="active-app-screen" class="screen-layer view-hidden-scale pt-10 pb-16 flex flex-col z-20 bg-slate-900">
+                <!-- Nagłówek aplikacji -->
+                <div id="app-header" class="px-5 py-4 flex items-center justify-between border-b border-white/10">
+                    <div class="flex items-center space-x-3">
+                        <div id="app-header-icon" class="w-9 h-9 rounded-xl flex items-center justify-center text-white shadow">
+                            <i class="fa-solid fa-star"></i>
+                        </div>
+                        <h2 id="app-header-title" class="text-lg font-semibold">Aplikacja</h2>
+                    </div>
+                    <button onclick="goHome()" class="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-slate-300 hover:text-white">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+                <!-- Treść aplikacji -->
+                <div id="app-body" class="flex-1 p-5 overflow-y-auto no-scrollbar flex flex-col">
+                    <!-- Wypełniane dynamicznie -->
+                </div>
+            </div>
+
+            <!-- ==========================================
+                 5. ROZWIJANE SZYBKIE MENU (QUICK SETTINGS)
+                 ========================================== -->
+            <div id="quick-settings" class="screen-layer view-hidden-up pt-12 pb-6 px-5 z-30 glass flex flex-col justify-between">
+                <div>
+                    <!-- Nagłówek panelu -->
+                    <div class="flex justify-between items-center mb-4">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-cyan-300">Szybkie ustawienia</span>
+                        <button onclick="closeQuickSettings()" class="text-xs bg-white/10 px-3 py-1 rounded-full hover:bg-white/20">Zamknij</button>
+                    </div>
+
+                    <!-- Przełączniki (Kafelki) -->
+                    <div class="grid grid-cols-2 gap-3 mb-5">
+                        <!-- Wi-Fi -->
+                        <button id="tile-wifi" onclick="toggleQuickTile('wifi')" class="p-3.5 rounded-2xl bg-cyan-500 text-slate-950 font-semibold flex items-center space-x-3 transition shadow-lg">
+                            <div class="w-9 h-9 rounded-full bg-black/15 flex items-center justify-center">
+                                <i class="fa-solid fa-wifi"></i>
+                            </div>
+                            <div class="text-left">
+                                <div class="text-sm leading-tight">Wi-Fi</div>
+                                <div id="tile-wifi-sub" class="text-[11px] opacity-80">Połączono</div>
+                            </div>
+                        </button>
+
+                        <!-- Bluetooth -->
+                        <button id="tile-bt" onclick="toggleQuickTile('bt')" class="p-3.5 rounded-2xl bg-white/10 text-white font-semibold flex items-center space-x-3 transition">
+                            <div class="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center">
+                                <i class="fa-brands fa-bluetooth-b"></i>
+                            </div>
+                            <div class="text-left">
+                                <div class="text-sm leading-tight">Bluetooth</div>
+                                <div id="tile-bt-sub" class="text-[11px] text-slate-400">Wyłączony</div>
+                            </div>
+                        </button>
+
+                        <!-- Latarka -->
+                        <button id="tile-torch" onclick="toggleQuickTile('torch')" class="p-3.5 rounded-2xl bg-white/10 text-white font-semibold flex items-center space-x-3 transition">
+                            <div class="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center">
+                                <i class="fa-solid fa-bolt"></i>
+                            </div>
+                            <div class="text-left">
+                                <div class="text-sm leading-tight">Latarka</div>
+                                <div id="tile-torch-sub" class="text-[11px] text-slate-400">Wyłączona</div>
+                            </div>
+                        </button>
+
+                        <!-- Wygaszacz / Blokada -->
+                        <button onclick="closeQuickSettings(); lockPhone();" class="p-3.5 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-semibold flex items-center space-x-3 transition">
+                            <div class="w-9 h-9 rounded-full bg-rose-500/30 text-rose-300 flex items-center justify-center">
+                                <i class="fa-solid fa-lock"></i>
+                            </div>
+                            <div class="text-left">
+                                <div class="text-sm leading-tight">Zablokuj</div>
+                                <div class="text-[11px] text-slate-400">Wygaszacz</div>
+                            </div>
+                        </button>
+                    </div>
+
+                    <!-- Suwak jasności ekranu -->
+                    <div class="bg-white/10 rounded-2xl p-3.5 mb-5 flex items-center space-x-3">
+                        <i class="fa-solid fa-sun text-amber-300"></i>
+                        <input type="range" min="30" max="100" value="100" oninput="adjustBrightness(this.value)" 
+                               class="w-full accent-cyan-400 cursor-pointer h-1.5 bg-white/20 rounded-lg">
+                    </div>
+
+                    <!-- Powiadomienia w panelu górnym -->
+                    <div class="text-xs font-semibold uppercase tracking-wider text-slate-300 mb-2">Centrum powiadomień</div>
+                    <div id="qs-notifications-list" class="space-y-2 max-h-[240px] overflow-y-auto no-scrollbar">
+                        <!-- Kopia powiadomień -->
+                    </div>
+                </div>
+
+                <!-- Uchwyt do zwinięcia w górę -->
+                <div onclick="closeQuickSettings()" class="w-full py-2 flex justify-center cursor-pointer">
+                    <div class="w-12 h-1.5 bg-white/40 rounded-full"></div>
+                </div>
+            </div>
+
+            <!-- ==========================================
+                 6. KLAWIATURA EKRANOWA (Zgodnie ze szkicem!)
+                 ========================================== -->
+            <div id="virtual-keyboard" class="absolute bottom-14 left-0 right-0 bg-slate-900/95 backdrop-blur-xl border-t border-white/15 p-2 z-30 transition-transform duration-300 translate-y-full">
+                <div class="flex justify-between items-center px-2 pb-1.5 text-[11px] text-slate-400">
+                    <span>Klawiatura ekranowa</span>
+                    <button onclick="hideKeyboard()" class="text-cyan-400 font-medium px-2 py-0.5 rounded bg-white/5">Gotowe <i class="fa-solid fa-chevron-down ml-1"></i></button>
+                </div>
+                <div id="keyboard-keys" class="space-y-1.5">
+                    <!-- Klawisze generowane przez JS -->
+                </div>
+            </div>
+
+            <!-- ==========================================
+                 7. DOLNY PASEK PRZYCISKÓW (WSTECZ, HOME, MENU)
+                 Zgodnie ze szkicem: strzałka wstecz, kółko home, 3 kreski menu
+                 ========================================== -->
+            <div id="nav-bar" class="absolute bottom-0 left-0 right-0 h-14 bg-black/60 backdrop-blur-md border-t border-white/10 flex items-center justify-around px-8 z-40">
+                <!-- Przycisk Wstecz (<) -->
+                <button onclick="navBack()" class="w-14 h-10 rounded-xl hover:bg-white/10 active:bg-white/20 flex items-center justify-center text-slate-200 transition transform active:scale-90" title="Wstecz">
+                    <i class="fa-solid fa-chevron-left text-lg"></i>
+                </button>
+                
+                <!-- Przycisk Home (O) -->
+                <button onclick="goHome()" class="w-14 h-10 rounded-xl hover:bg-white/10 active:bg-white/20 flex items-center justify-center text-white transition transform active:scale-90" title="Ekran główny">
+                    <div class="w-4 h-4 rounded-full border-2 border-white"></div>
+                </button>
+                
+                <!-- Przycisk Menu / Lista aplikacji (≡) -->
+                <button onclick="toggleAppDrawer()" class="w-14 h-10 rounded-xl hover:bg-white/10 active:bg-white/20 flex items-center justify-center text-slate-200 transition transform active:scale-90" title="Menu aplikacji">
+                    <i class="fa-solid fa-bars text-lg"></i>
+                </button>
+            </div>
+
+            <!-- ==========================================
+                 8. WYGASZACZ EKRANU / EKRAN BLOKADY (AOD)
+                 ========================================== -->
+            <div id="lock-screen" onclick="unlockPhone()" class="screen-layer view-hidden-up bg-black/95 z-50 flex flex-col items-center justify-between py-16 px-6 cursor-pointer">
+                <div class="text-center mt-10">
+                    <div class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-white/5 text-cyan-400 mb-6">
+                        <i class="fa-solid fa-lock text-sm"></i>
+                    </div>
+                    <div id="lock-clock" class="text-8xl font-extralight tracking-tighter text-white">
+                        12:00
+                    </div>
+                    <div id="lock-date" class="text-lg text-slate-400 mt-2 font-light">
+                        Piątek, 27 Listopada
+                    </div>
+                </div>
+
+                <!-- Podgląd ikon powiadomień na wygaszaczu -->
+                <div class="flex space-x-4 text-slate-400 text-lg">
+                    <div class="w-10 h-10 rounded-full border border-white/15 flex items-center justify-center">
+                        <i class="fa-solid fa-comment-dots text-blue-400"></i>
+                    </div>
+                    <div class="w-10 h-10 rounded-full border border-white/15 flex items-center justify-center">
+                        <i class="fa-solid fa-envelope text-emerald-400"></i>
+                    </div>
+                </div>
+
+                <div class="text-center animate-pulse-slow">
+                    <i class="fa-solid fa-fingerprint text-3xl text-cyan-400/80 mb-2 block"></i>
+                    <span class="text-xs uppercase tracking-widest text-slate-400">Dotknij ekranu, aby odblokować</span>
+                </div>
+            </div>
+
+            <!-- Warstwa przyciemnienia (jasność ekranu) -->
+            <div id="brightness-overlay" class="absolute inset-0 bg-black pointer-events-none opacity-0 z-50 transition-opacity duration-150"></div>
+
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================
+           DANE SYSTEMOWE I STAN APLIKACJI
+           ========================================================= */
+        const appsData = [
+            { name: 'Telefon', icon: 'fa-phone', color: 'bg-emerald-500', desc: 'Klawiatura numeryczna i ostatnie połączenia.' },
+            { name: 'Wiadomości', icon: 'fa-comment-dots', color: 'bg-blue-500', desc: 'Skrzynka odbiorcza SMS i czaty.' },
+            { name: 'Przeglądarka', icon: 'fa-compass', color: 'bg-indigo-500', desc: 'Szybkie przeglądanie internetu.' },
+            { name: 'Aparat', icon: 'fa-camera', color: 'bg-rose-500', desc: 'Podgląd wizjera aparatu fotograficznego.' },
+            { name: 'Galeria', icon: 'fa-images', color: 'bg-purple-500', desc: 'Twoje zdjęcia i zrzuty ekranu.' },
+            { name: 'Muzyka', icon: 'fa-music', color: 'bg-pink-500', desc: 'Odtwarzacz ulubionych utworów.' },
+            { name: 'Mapy', icon: 'fa-map-location-dot', color: 'bg-teal-500', desc: 'Nawigacja GPS i lokalizacja na żywo.' },
+            { name: 'Pogoda', icon: 'fa-cloud-sun', color: 'bg-amber-500', desc: 'Prognoza pogody na najbliższe 7 dni.' },
+            { name: 'Zegar', icon: 'fa-clock', color: 'bg-slate-600', desc: 'Budzik, stoper i minutnik.' },
+            { name: 'Kalkulator', icon: 'fa-calculator', color: 'bg-orange-500', desc: 'Proste i naukowe obliczenia.' },
+            { name: 'Notatki', icon: 'fa-note-sticky', color: 'bg-yellow-500', desc: 'Szybkie zapiski i listy zadań.' },
+            { name: 'Ustawienia', icon: 'fa-gear', color: 'bg-zinc-600', desc: 'Konfiguracja systemu, tapety i dźwięku.' }
+        ];
+
+        let notifications = [
+            { id: 1, app: 'Wiadomości', icon: 'fa-comment-dots', color: 'text-blue-400', time: 'Teraz', title: 'Marek Kowalski', text: 'Hej! Widzimy się dzisiaj o 18:00?' },
+            { id: 2, app: 'System', icon: 'fa-shield-halved', color: 'text-emerald-400', time: '12 min temu', title: 'Aktualizacja gotowa', text: 'System OS 4.2 jest gotowy do użycia.' },
+            { id: 3, app: 'Pogoda', icon: 'fa-sun', color: 'text-amber-400', time: '1 godz. temu', title: 'Słoneczne popołudnie', text: 'Temperatura wzrośnie do 19°C.' }
+        ];
+
+        let currentScreen = 'home-screen'; // 'home-screen' | 'app-drawer' | 'active-app-screen'
+        let isQuickSettingsOpen = false;
+        let isLocked = false;
+        let quickStates = { wifi: true, bt: false, torch: false };
+        let inactivityTimer;
+
+        /* =========================================================
+           INICJALIZACJA PO ZAŁADOWANIU STRONY
+           ========================================================= */
+        window.onload = function() {
+            updateClock();
+            setInterval(updateClock, 1000);
+            renderNotifications();
+            renderAppsGrid(appsData);
+            buildVirtualKeyboard();
+            resetInactivityTimer();
+
+            // Nasłuchiwanie aktywności użytkownika (resetuje automatyczny wygaszacz)
+            const screenEl = document.getElementById('phone-screen');
+            ['click', 'touchstart', 'mousemove', 'keydown'].forEach(evt => {
+                screenEl.addEventListener(evt, resetInactivityTimer);
+            });
+        };
+
+        /* =========================================================
+           ZEGAR I DATA W CZASIE RZECZYWISTYM
+           ========================================================= */
+        function updateClock() {
+            const now = new Date();
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            const timeStr = `${hours}:${minutes}`;
+
+            const days = ['Niedziela', 'Poniedziałek', 'Wtorek', 'Środa', 'Czwartek', 'Piątek', 'Sobota'];
+            const months = ['Stycznia', 'Lutego', 'Marca', 'Kwietnia', 'Maja', 'Czerwca', 'Lipca', 'Sierpnia', 'Września', 'Października', 'Listopada', 'Grudnia'];
+            const dateStr = `${days[now.getDay()]}, ${now.getDate()} ${months[now.getMonth()]}`;
+
+            document.getElementById('status-clock').textContent = timeStr;
+            document.getElementById('home-clock').textContent = timeStr;
+            document.getElementById('lock-clock').textContent = timeStr;
+            document.getElementById('home-date').textContent = dateStr;
+            document.getElementById('lock-date').textContent = dateStr;
+        }
+
+        /* =========================================================
+           ZARZĄDZANIE EKRANAMI I NAWIGACJĄ (WSTECZ, HOME, MENU)
+           ========================================================= */
+        function openScreen(targetId) {
+            hideKeyboard();
+            const screens = ['home-screen', 'app-drawer', 'active-app-screen'];
+            
+            screens.forEach(id => {
+                const el = document.getElementById(id);
+                el.classList.remove('view-active', 'view-hidden-right', 'view-hidden-left', 'view-hidden-scale');
+                
+                if (id === targetId) {
+                    el.classList.add('view-active');
+                } else if (id === 'home-screen') {
+                    el.classList.add('view-hidden-left');
+                } else if (id === 'app-drawer') {
+                    el.classList.add('view-hidden-right');
+                } else {
+                    el.classList.add('view-hidden-scale');
+                }
+            });
+
+            // Lekkie rozmycie tapety poza ekranem głównym
+            const wp = document.getElementById('wallpaper-layer');
+            if (targetId === 'home-screen') {
+                wp.style.filter = 'blur(0px) brightness(1)';
+                wp.style.transform = 'scale(1)';
+            } else {
+                wp.style.filter = 'blur(12px) brightness(0.75)';
+                wp.style.transform = 'scale(1.06)';
+            }
+
+            currentScreen = targetId;
+        }
+
+        function goHome() {
+            if (isQuickSettingsOpen) closeQuickSettings();
+            openScreen('home-screen');
+        }
+
+        function toggleAppDrawer() {
+            if (isQuickSettingsOpen) closeQuickSettings();
+            if (currentScreen === 'app-drawer') {
+                openScreen('home-screen');
+            } else {
+                openScreen('app-drawer');
+            }
+        }
+
+        function navBack() {
+            const kb = document.getElementById('virtual-keyboard');
+            if (!kb.classList.contains('translate-y-full')) {
+                hideKeyboard();
+                return;
+            }
+            if (isQuickSettingsOpen) {
+                closeQuickSettings();
+                return;
+            }
+            if (currentScreen === 'active-app-screen') {
+                openScreen('app-drawer');
+            } else if (currentScreen === 'app-drawer') {
+                openScreen('home-screen');
+            }
+        }
+
+        /* =========================================================
+           LISTA APLIKACJI I WYSZUKIWANIE
+           ========================================================= */
+        function renderAppsGrid(list) {
+            const grid = document.getElementById('apps-grid');
+            grid.innerHTML = '';
+
+            if (list.length === 0) {
+                grid.innerHTML = `<div class="col-span-4 text-center text-slate-400 text-sm py-10">Brak pasujących aplikacji</div>`;
+                return;
+            }
+
+            list.forEach(app => {
+                const btn = document.createElement('button');
+                btn.className = 'flex flex-col items-center group focus:outline-none';
+                btn.onclick = () => openApp(app.name, app.icon, app.color, app.desc);
+                btn.innerHTML = `
+                    <div class="w-14 h-14 rounded-2xl ${app.color} flex items-center justify-center text-2xl text-white shadow-lg group-hover:scale-105 group-active:scale-90 transition-transform duration-200">
+                        <i class="fa-solid ${app.icon}"></i>
+                    </div>
+                    <span class="text-xs font-medium text-slate-100 mt-2 truncate w-full text-center">${app.name}</span>
+                `;
+                grid.appendChild(btn);
+            });
+        }
+
+        function filterApps(query) {
+            const clearBtn = document.getElementById('clear-search-btn');
+            if (query.trim().length > 0) {
+                clearBtn.classList.remove('hidden');
+            } else {
+                clearBtn.classList.add('hidden');
+            }
+
+            const filtered = appsData.filter(app => 
+                app.name.toLowerCase().includes(query.toLowerCase())
+            );
+            renderAppsGrid(filtered);
+        }
+
+        function clearSearch() {
+            const input = document.getElementById('app-search-input');
+            input.value = '';
+            filterApps('');
+        }
+
+        /* =========================================================
+           OTWIERANIE POJEDYNCZEJ APLIKACJI (INTERAKTYWNY WIDOK)
+           ========================================================= */
+        function openApp(name, icon, color, desc = 'Widok aplikacji systemowej') {
+            document.getElementById('app-header-title').textContent = name;
+            const iconBox = document.getElementById('app-header-icon');
+            iconBox.className = `w-9 h-9 rounded-xl flex items-center justify-center text-white shadow ${color}`;
+            iconBox.innerHTML = `<i class="fa-solid ${icon}"></i>`;
+
+            const body = document.getElementById('app-body');
+            
+            // Dedykowana zawartość dla wybranych aplikacji
+            if (name === 'Kalkulator') {
+                body.innerHTML = `
+                    <div class="flex-1 flex flex-col justify-end">
+                        <div id="calc-display" class="bg-black/40 rounded-2xl p-4 text-right text-4xl font-light mb-4 overflow-hidden">0</div>
+                        <div class="grid grid-cols-4 gap-2.5">
+                            ${['C','/','*','-','7','8','9','+','4','5','6','=','1','2','3','0'].map(k => `
+                                <button onclick="calcPress('${k}')" class="p-4 rounded-2xl ${['=','+','-','*','/'].includes(k) ? 'bg-cyan-500 text-slate-950 font-bold' : 'bg-white/10 hover:bg-white/20'} text-xl transition active:scale-95">
+                                    ${k}
+                                </button>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            } else if (name === 'Ustawienia') {
+                body.innerHTML = `
+                    <div class="space-y-3">
+                        <div class="p-4 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-between">
+                            <div>
+                                <div class="font-medium">Rozdzielczość ekranu</div>
+                                <div class="text-xs text-slate-400">480 x 800 px (Portrait)</div>
+                            </div>
+                            <span class="text-xs bg-cyan-500/20 text-cyan-300 px-2.5 py-1 rounded-lg">Aktywna</span>
+                        </div>
+                        <div class="p-4 rounded-2xl bg-white/5 border border-white/10">
+                            <div class="font-medium mb-2">Zmień motyw tapety</div>
+                            <div class="flex space-x-3">
+                                <button onclick="changeWallpaper(1)" class="w-10 h-10 rounded-full bg-gradient-to-tr from-blue-600 to-pink-500 border-2 border-white"></button>
+                                <button onclick="changeWallpaper(2)" class="w-10 h-10 rounded-full bg-gradient-to-tr from-emerald-600 to-teal-400 border-2 border-white/40"></button>
+                                <button onclick="changeWallpaper(3)" class="w-10 h-10 rounded-full bg-gradient-to-tr from-amber-600 to-rose-600 border-2 border-white/40"></button>
+                            </div>
+                        </div>
+                        <button onclick="lockPhone()" class="w-full p-4 rounded-2xl bg-rose-500/20 border border-rose-500/30 text-rose-300 font-medium text-center hover:bg-rose-500/30 transition">
+                            Przetestuj wygaszacz ekranu
+                        </button>
+                    </div>
+                `;
+            } else {
+                body.innerHTML = `
+                    <div class="my-auto text-center px-4">
+                        <div class="w-20 h-20 rounded-3xl ${color} mx-auto flex items-center justify-center text-4xl shadow-xl mb-4">
+                            <i class="fa-solid ${icon}"></i>
+                        </div>
+                        <h3 class="text-xl font-semibold mb-2">${name}</h3>
+                        <p class="text-sm text-slate-400 mb-6">${desc}</p>
+                        <button onclick="addSampleNotification('${name}')" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-medium transition">
+                            <i class="fa-solid fa-bell mr-1.5 text-cyan-400"></i> Wyślij testowe powiadomienie
+                        </button>
+                    </div>
+                `;
+            }
+
+            openScreen('active-app-screen');
+        }
+
+        let calcBuffer = '';
+        function calcPress(val) {
+            const disp = document.getElementById('calc-display');
+            if (!disp) return;
+            if (val === 'C') {
+                calcBuffer = '';
+                disp.textContent = '0';
+            } else if (val === '=') {
+                try {
+                    calcBuffer = String(eval(calcBuffer) || '0');
+                    disp.textContent = calcBuffer;
+                } catch {
+                    disp.textContent = 'Błąd';
+                    calcBuffer = '';
+                }
+            } else {
+                calcBuffer += val;
+                disp.textContent = calcBuffer;
+            }
+        }
+
+        function changeWallpaper(preset) {
+            const wp = document.getElementById('wallpaper-layer');
+            if (preset === 1) {
+                wp.style.background = 'radial-gradient(circle at 20% 20%, #3b82f6 0%, transparent 45%), radial-gradient(circle at 80% 30%, #8b5cf6 0%, transparent 50%), radial-gradient(circle at 40% 80%, #ec4899 0%, transparent 55%), linear-gradient(135deg, #090d16 0%, #1e1b4b 100%)';
+            } else if (preset === 2) {
+                wp.style.background = 'radial-gradient(circle at 20% 20%, #10b981 0%, transparent 50%), radial-gradient(circle at 80% 80%, #0ea5e9 0%, transparent 55%), linear-gradient(135deg, #042f2e 0%, #0f172a 100%)';
+            } else {
+                wp.style.background = 'radial-gradient(circle at 30% 20%, #f59e0b 0%, transparent 50%), radial-gradient(circle at 75% 75%, #e11d48 0%, transparent 55%), linear-gradient(135deg, #1c1917 0%, #2e1065 100%)';
+            }
+        }
+
+        /* =========================================================
+           POWIADOMIENIA (EKRAN GŁÓWNY + PANEL GÓRNY)
+           ========================================================= */
+        function renderNotifications() {
+            const homeList = document.getElementById('home-notifications-list');
+            const qsList = document.getElementById('qs-notifications-list');
+            const statusDots = document.getElementById('status-notif-dots');
+
+            if (notifications.length === 0) {
+                const emptyHtml = `<div class="glass rounded-2xl p-4 text-center text-xs text-slate-400">Brak nowych powiadomień</div>`;
+                homeList.innerHTML = emptyHtml;
+                qsList.innerHTML = emptyHtml;
+                statusDots.classList.add('hidden');
+                return;
+            }
+
+            statusDots.classList.remove('hidden');
+
+            const html = notifications.map(n => `
+                <div onclick="removeNotification(${n.id})" class="glass rounded-2xl p-3.5 flex items-start space-x-3 cursor-pointer hover:bg-white/10 transition group">
+                    <div class="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center shrink-0 mt-0.5">
+                        <i class="fa-solid ${n.icon} ${n.color}"></i>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex justify-between items-center">
+                            <span class="text-[11px] font-semibold uppercase tracking-wide text-slate-300">${n.app}</span>
+                            <span class="text-[10px] text-slate-400">${n.time}</span>
+                        </div>
+                        <div class="text-sm font-semibold text-white truncate">${n.title}</div>
+                        <div class="text-xs text-slate-300 line-clamp-1">${n.text}</div>
+                    </div>
+                </div>
+            `).join('');
+
+            homeList.innerHTML = html;
+            qsList.innerHTML = html;
+        }
+
+        function removeNotification(id) {
+            notifications = notifications.filter(n => n.id !== id);
+            renderNotifications();
+        }
+
+        function clearNotifications() {
+            notifications = [];
+            renderNotifications();
+        }
+
+        function addSampleNotification(appName) {
+            notifications.unshift({
+                id: Date.now(),
+                app: appName,
+                icon: 'fa-bell',
+                color: 'text-cyan-400',
+                time: 'Teraz',
+                title: `Nowa aktywność: ${appName}`,
+                text: 'Kliknij powiadomienie, aby je odrzucić.'
+            });
+            renderNotifications();
+            goHome();
+        }
+
+        /* =========================================================
+           ROZWIJANE SZYBKIE MENU (QUICK SETTINGS)
+           ========================================================= */
+        function openQuickSettings() {
+            const qs = document.getElementById('quick-settings');
+            qs.classList.remove('view-hidden-up');
+            qs.classList.add('view-active');
+            isQuickSettingsOpen = true;
+        }
+
+        function closeQuickSettings() {
+            const qs = document.getElementById('quick-settings');
+            qs.classList.remove('view-active');
+            qs.classList.add('view-hidden-up');
+            isQuickSettingsOpen = false;
+        }
+
+        function toggleQuickTile(type) {
+            quickStates[type] = !quickStates[type];
+            const tile = document.getElementById(`tile-${type}`);
+            const sub = document.getElementById(`tile-${type}-sub`);
+
+            if (quickStates[type]) {
+                tile.classList.remove('bg-white/10', 'text-white');
+                tile.classList.add('bg-cyan-500', 'text-slate-950', 'shadow-lg');
+                sub.classList.remove('text-slate-400');
+                sub.classList.add('opacity-80');
+                sub.textContent = type === 'wifi' ? 'Połączono' : 'Włączono';
+            } else {
+                tile.classList.add('bg-white/10', 'text-white');
+                tile.classList.remove('bg-cyan-500', 'text-slate-950', 'shadow-lg');
+                sub.classList.add('text-slate-400');
+                sub.classList.remove('opacity-80');
+                sub.textContent = 'Wyłączono';
+            }
+
+            // Aktualizacja ikon na górnym pasku statusu
+            if (type === 'wifi') {
+                const wifiIcon = document.getElementById('status-wifi');
+                wifiIcon.style.opacity = quickStates.wifi ? '1' : '0.25';
+            }
+            if (type === 'bt') {
+                const btIcon = document.getElementById('status-bt');
+                quickStates.bt ? btIcon.classList.remove('hidden') : btIcon.classList.add('hidden');
+            }
+        }
+
+        function adjustBrightness(val) {
+            const overlay = document.getElementById('brightness-overlay');
+            // 100% jasności = 0 opacity nakładki; 30% jasności = 0.7 opacity nakładki
+            const opacity = (100 - val) / 100;
+            overlay.style.opacity = opacity;
+        }
+
+        /* =========================================================
+           KLAWIATURA EKRANOWA (ZE SZKICU)
+           ========================================================= */
+        function buildVirtualKeyboard() {
+            const rows = [
+                ['Q','W','E','R','T','Y','U','I','O','P'],
+                ['A','S','D','F','G','H','J','K','L'],
+                ['Z','X','C','V','B','N','M','⌫']
+            ];
+            const container = document.getElementById('keyboard-keys');
+            
+            rows.forEach(row => {
+                const rowDiv = document.createElement('div');
+                rowDiv.className = 'flex justify-center space-x-1';
+                row.forEach(key => {
+                    const btn = document.createElement('button');
+                    btn.className = `${key === '⌫' ? 'px-3 bg-rose-500/30 text-rose-200' : 'flex-1 bg-white/15 hover:bg-white/25'} py-2.5 rounded-lg text-sm font-medium active:scale-95 transition`;
+                    btn.textContent = key;
+                    btn.onclick = () => handleKeyPress(key);
+                    rowDiv.appendChild(btn);
+                });
+                container.appendChild(rowDiv);
+            });
+
+            // Spacja
+            const spaceRow = document.createElement('div');
+            spaceRow.className = 'flex justify-center pt-0.5';
+            spaceRow.innerHTML = `<button onclick="handleKeyPress(' ')" class="w-2/3 py-2 rounded-lg bg-white/15 hover:bg-white/25 text-xs text-slate-300 active:scale-95 transition">Spacja</button>`;
+            container.appendChild(spaceRow);
+        }
+
+        function handleKeyPress(key) {
+            const input = document.getElementById('app-search-input');
+            if (!input) return;
+            if (key === '⌫') {
+                input.value = input.value.slice(0, -1);
+            } else {
+                input.value += key.toLowerCase();
+            }
+            filterApps(input.value);
+        }
+
+        function showKeyboard() {
+            document.getElementById('virtual-keyboard').classList.remove('translate-y-full');
+        }
+
+        function hideKeyboard() {
+            document.getElementById('virtual-keyboard').classList.add('translate-y-full');
+        }
+
+        /* =========================================================
+           WYGASZACZ EKRANU (LOCK SCREEN / ALWAYS ON DISPLAY)
+           ========================================================= */
+        function lockPhone() {
+            if (isQuickSettingsOpen) closeQuickSettings();
+            hideKeyboard();
+            const lockEl = document.getElementById('lock-screen');
+            lockEl.classList.remove('view-hidden-up');
+            lockEl.classList.add('view-active');
+            isLocked = true;
+        }
+
+        function unlockPhone() {
+            const lockEl = document.getElementById('lock-screen');
+            lockEl.classList.remove('view-active');
+            lockEl.classList.add('view-hidden-up');
+            isLocked = false;
+            resetInactivityTimer();
+        }
+
+        function toggleLockScreen() {
+            isLocked ? unlockPhone() : lockPhone();
+        }
+
+        function resetInactivityTimer() {
+            clearTimeout(inactivityTimer);
+            // Automatyczne włączenie wygaszacza po 25 sekundach bezczynności
+            if (!isLocked) {
+                inactivityTimer = setTimeout(() => {
+                    lockPhone();
+                }, 25000);
+            }
+        }
+    </script>
+</body>
+</html>

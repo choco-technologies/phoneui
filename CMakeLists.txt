@@ -43,7 +43,7 @@ dmod_setup_external_module()
 # and they become the views (.dmv, .dmvf, .dmvi) - see "Pages" in dmod's scripts/CMakeLists.txt. The size the page is laid out for is
 # the end of the screen's id. Every screen is a bundle of the package phoneui_view (its .dmr declares it with [screen=<id>]); dmf-get picks
 # one with --screen <id>.
-set(PHONEUI_SCREENS epaper-240x320)                 # the ids of the screens (the names of the directories under screens/)
+set(PHONEUI_SCREENS epaper-240x320 480x800)                 # the ids of the screens (the names of the directories under screens/)
 
 # ======================================================================
 #               phoneui_view - the views (data)

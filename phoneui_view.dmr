@@ -9,6 +9,7 @@ version=./${module}_version.txt => ${destination}/${module}_version.txt [origin=
 
 # === The views: a bundle (phoneui.dmv, its fonts) for each kind of screen, chosen with dmf-get --screen <id> ===
 views=./views/epaper-240x320 => ${views_dir} [screen=epaper-240x320] [default=true] [origin=${views_dir}/epaper-240x320]
+views=./views/480x800 => ${views_dir} [screen=480x800] [origin=${views_dir}/480x800]
 license=./LICENSE-Inter.txt => ${destination}/${module}/LICENSE-Inter.txt [origin=${repo_dir}/assets/fonts/LICENSE-Inter.txt]
 license=./LICENSE-Phosphor.txt => ${destination}/${module}/LICENSE-Phosphor.txt [origin=${repo_dir}/assets/fonts/LICENSE-Phosphor.txt]
 

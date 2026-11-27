@@ -23,14 +23,17 @@
  *          threshold:<n>    from now on the e-paper's picture is white from the luminance n (default 128)
  */
 
-#define SCREEN_W    240U
+#define SCREEN_W    240U        /* the default size (the e-paper); size:<w>x<h> sets another one, up to the maximum */
 #define SCREEN_H    320U
+#define SCREEN_MAX_W 480U
+#define SCREEN_MAX_H 800U
 #define STEP_MS     16U
 
 typedef struct
 {
     libdmview_t         view;
-    uint16_t            pixels[SCREEN_W * SCREEN_H];
+    uint16_t            pixels[SCREEN_MAX_W * SCREEN_MAX_H];
+    uint32_t            w, h;           /* the size of the screen */
     libdmview_surface_t surface;
     uint32_t            now;
     uint32_t            claim;
@@ -61,15 +64,15 @@ static int write_ppm(const shot_t* s, const char* name, bool mono)
         return -1;
     }
     char header[32];
-    int len = Dmod_SnPrintf(header, sizeof(header), "P6\n%u %u\n255\n", SCREEN_W, SCREEN_H);
+    int len = Dmod_SnPrintf(header, sizeof(header), "P6\n%u %u\n255\n", s->w, s->h);
     (void)Dmod_FileWrite(header, 1, (size_t)len, f);
-    uint8_t row[SCREEN_W * 3U];
-    for (uint32_t y = 0; y < SCREEN_H; y++)
+    uint8_t row[SCREEN_MAX_W * 3U];
+    for (uint32_t y = 0; y < s->h; y++)
     {
-        for (uint32_t x = 0; x < SCREEN_W; x++)
+        for (uint32_t x = 0; x < s->w; x++)
         {
             uint8_t r, g, b;
-            rgb(s->pixels[y * SCREEN_W + x], &r, &g, &b);
+            rgb(s->pixels[y * s->w + x], &r, &g, &b);
             if (mono)
                 r = g = b = ((r * 299U + g * 587U + b * 114U) / 1000U >= s->threshold) ? 255U : 0U;
             row[x * 3U] = r;
@@ -174,7 +177,23 @@ int main(int argc, char* argv[])
     memset(&s, 0, sizeof(s));
     s.out = argv[2];
     s.threshold = 128U;
-    s.surface = (libdmview_surface_t){ s.pixels, SCREEN_W, SCREEN_H, SCREEN_W * 2U, DMDRVI_GFX_PIXEL_FORMAT_RGB565 };
+    s.w = SCREEN_W;
+    s.h = SCREEN_H;
+    for (int i = 3; i < argc; i++)          /* size:<w>x<h> - before everything, the surface is made from it */
+    {
+        const char* end;
+        if (strncmp(argv[i], "size:", 5) == 0)
+        {
+            long w = number(argv[i] + 5, &end);
+            long h = (end != NULL && *end == 'x') ? number(end + 1, NULL) : 0;
+            if (w > 0 && h > 0 && w <= (long)SCREEN_MAX_W && h <= (long)SCREEN_MAX_H)
+            {
+                s.w = (uint32_t)w;
+                s.h = (uint32_t)h;
+            }
+        }
+    }
+    s.surface = (libdmview_surface_t){ s.pixels, s.w, s.h, s.w * 2U, DMDRVI_GFX_PIXEL_FORMAT_RGB565 };
 
     libdmview_display_t display = libdmview_display_register("shot");
     int status = 0;
@@ -260,6 +279,8 @@ int main(int argc, char* argv[])
                 failed++;
             }
         }
+        else if (strncmp(step, "size:", 5) == 0)
+            continue;                       /* (taken before the steps) */
         else if (strncmp(step, "threshold:", 10) == 0)
             s.threshold = (uint32_t)number(step + 10, NULL);
         else if (strncmp(step, "press:", 6) == 0)

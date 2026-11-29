@@ -79,7 +79,7 @@ static int write_ppm(const shot_t* s, const char* name, bool mono)
             row[x * 3U + 1U] = g;
             row[x * 3U + 2U] = b;
         }
-        (void)Dmod_FileWrite(row, 1, sizeof(row), f);
+        (void)Dmod_FileWrite(row, 1, (size_t)s->w * 3U, f);
     }
     Dmod_FileClose(f);
     return 0;

@@ -28,8 +28,14 @@ dmod_link_modules(${DMOD_MODULE_NAME}
 # page and back to the applications. The pictures go to the build directory (dmvshot-tour/).
 find_program(DMF_GET_EXECUTABLE dmf-get HINTS ${DMOD_TOOLS_BIN_DIR} PATHS ENV PATH)
 find_program(DMOD_LOADER_EXECUTABLE dmod_loader HINTS ${DMOD_TOOLS_BIN_DIR} PATHS ENV PATH)
+# The tour is the touches of a screen that implements the contract of src/ui.c, at the places of its layout: only those screens take it
+# (480x800, the ChocoPhone page, is not wired to the contract yet - it is converted and drawn, not toured).
+set(PHONEUI_TOUR_SCREENS epaper-240x320 CACHE STRING "Screens the tour of dmvshot runs on (their layout is the one of the touches)")
 if(DMF_GET_EXECUTABLE AND DMOD_LOADER_EXECUTABLE)
-    foreach(SCREEN IN LISTS PHONEUI_SCREENS)
+    foreach(SCREEN IN LISTS PHONEUI_TOUR_SCREENS)
+        if(NOT SCREEN IN_LIST PHONEUI_SCREENS)
+            continue()
+        endif()
         add_test(
             NAME dmvshot_tour_${SCREEN}
             COMMAND ${CMAKE_COMMAND} -E env DMOD_DMF_DIR=${DMOD_DMF_DIR} PHONEUI_ICONS=${CMAKE_CURRENT_SOURCE_DIR}/../../tests/icons

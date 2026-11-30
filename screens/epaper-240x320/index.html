@@ -363,6 +363,8 @@ for (let i = 0; i < 24; i++) {
     dmod.onchange('a' + i + '.name', () => lbl.innerText = dmod.get('a' + i + '.name'));
 }
 /* the application moves the view to a page (the value modulo 16; the rest counts, so that the same page can be asked for again) */
+/* where an application lives (the owner rents it that area; phoneui reads app.*) */
+dmod.prop('app.x', 0); dmod.prop('app.y', 19); dmod.prop('app.w', 240); dmod.prop('app.h', 275);
 dmod.prop('goto', 0);
 dmod.onchange('goto', () => go(dmod.get('goto') % 16));
 const pager = document.getElementById('pager');

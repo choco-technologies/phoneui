@@ -14,6 +14,7 @@ typedef struct
     char    text[VALUE_MAX_LEN];
     int32_t number;
     bool    is_text;
+    bool    rejected;       /* the view has no such property: said once, not tried again */
 } cache_entry_t;
 
 typedef struct
@@ -30,7 +31,8 @@ typedef struct
 #define PAGE_APPS       1
 #define PAGE_APP        6                           /* an application, in a rent */
 
-/* Where an application lives: the area of the page between the status bar and the buttons (the view's page 6 is empty there) */
+/* Where an application lives when the view does not say (`app.x`, `app.y`, `app.w`, `app.h`): the area of the page between the status bar
+ * and the buttons (the view's page 6 is empty there) - the e-paper's of 240 x 320 */
 #define APP_RECT_X      0
 #define APP_RECT_Y      19
 #define APP_RECT_W      240
@@ -80,12 +82,14 @@ static cache_entry_t* cache_find(cache_t* cache, const char* name)
 static void set_int(cache_t* cache, const char* name, int32_t value)
 {
     cache_entry_t* e = cache_find(cache, name);
-    if (e != NULL && !e->is_text && e->number == value)
+    if (e != NULL && (e->rejected || (!e->is_text && e->number == value)))
         return;
     if (libdmview_prop_set_int(cache->claim, name, value) != 0)
     {
         cache->failed++;
         DMOD_LOG_WARN("phoneui: the view does not take %s\n", name);
+        if (e != NULL)
+            e->rejected = true;
     }
     else if (e != NULL)
     {
@@ -97,12 +101,14 @@ static void set_int(cache_t* cache, const char* name, int32_t value)
 static void set_text(cache_t* cache, const char* name, const char* value)
 {
     cache_entry_t* e = cache_find(cache, name);
-    if (e != NULL && e->is_text && strcmp(e->text, value) == 0)
+    if (e != NULL && (e->rejected || (e->is_text && strcmp(e->text, value) == 0)))
         return;
     if (libdmview_prop_set_string(cache->claim, name, value) != 0)
     {
         cache->failed++;
         DMOD_LOG_WARN("phoneui: the view does not take %s\n", name);
+        if (e != NULL)
+            e->rejected = true;
     }
     else if (e != NULL)
     {
@@ -357,6 +363,23 @@ static void app_close(ui_t ui)
     ui->rent = 0;
 }
 
+/* The area of the application's page: what the view declares (every screen has its own size), else the e-paper's */
+static libdmview_rect_t app_area(ui_t ui)
+{
+    libdmview_rect_t area = { APP_RECT_X, APP_RECT_Y, APP_RECT_W, APP_RECT_H };
+    int32_t x = 0, y = 0, w = 0, h = 0;
+    if (libdmview_prop_get_int(ui->cache.claim, "app.x", &x) == 0 && libdmview_prop_get_int(ui->cache.claim, "app.y", &y) == 0 &&
+        libdmview_prop_get_int(ui->cache.claim, "app.w", &w) == 0 && libdmview_prop_get_int(ui->cache.claim, "app.h", &h) == 0 &&
+        x >= 0 && y >= 0 && w > 0 && h > 0)
+    {
+        area.x = x;
+        area.y = y;
+        area.w = w;
+        area.h = h;
+    }
+    return area;
+}
+
 /*
  * The application of a cell is started in a rent of the screen: the area of page 6 of the view. It is given the name of the rent
  * (`--display NAME`) and claims it; it is shown while the page is, has the keys (except Escape, which is the phone's) and ends when
@@ -373,7 +396,7 @@ static void app_launch(ui_t ui, int index, bool with_open, uint32_t open, char* 
     const phoneui_app_t* app = &ui->apps[index];
     app_close(ui);
 
-    const libdmview_rect_t area = { APP_RECT_X, APP_RECT_Y, APP_RECT_W, APP_RECT_H };
+    const libdmview_rect_t area = app_area(ui);
     uint32_t rent = 0;
     char* name = ui->rent_name;
     int ret = libdmview_rent_create(ui->cache.claim, &area, &rent);

@@ -389,6 +389,7 @@ static void app_launch(ui_t ui, int index, bool with_open, uint32_t open, char* 
 {
     if (index < 0 || (unsigned)index >= ui->app_count)
     {
+        DMOD_LOG_ERROR("phoneui: no application %d (the list has %u)\n", index, (unsigned)ui->app_count);
         Dmod_SnPrintf(message, size, "No such application");
         goto_page(ui, PAGE_APPS);
         return;
@@ -404,6 +405,7 @@ static void app_launch(ui_t ui, int index, bool with_open, uint32_t open, char* 
         ret = libdmview_rent_name(rent, name, sizeof(ui->rent_name));
     if (ret != 0)
     {
+        DMOD_LOG_ERROR("phoneui: %s: no rent of %dx%d at %d,%d (%d)\n", app->name, (int)area.w, (int)area.h, (int)area.x, (int)area.y, ret);
         Dmod_SnPrintf(message, size, "%s: no room on the screen (%d)", app->name, ret);
         goto_page(ui, PAGE_APPS);
         return;
@@ -422,6 +424,7 @@ static void app_launch(ui_t ui, int index, bool with_open, uint32_t open, char* 
     int pid = Dmod_SpawnModule(ui->app_name, argc, ui->app_argv, NULL);
     if (pid < 0)
     {
+        DMOD_LOG_ERROR("phoneui: %s: cannot start (%d)\n", app->name, pid);
         (void)libdmview_rent_release(rent);
         Dmod_SnPrintf(message, size, "%s: cannot start (%d)", app->name, pid);
         goto_page(ui, PAGE_APPS);
@@ -480,7 +483,10 @@ void ui_handle(ui_t ui, const libdmview_event_t* ev)
         ui_show_all(ui);                                           /* a page opens: what it shows is up to date */
     }
     else if (strcmp(name, "launch") == 0)
+    {
+        DMOD_LOG_INFO("phoneui: launch %d\n", value);
         app_launch(ui, value, false, 0, message, sizeof(message));
+    }
     else if (strcmp(name, "rent.closed") == 0)
     {
         /* Its application ended by itself: the rent is of no use, the user is back at the applications */

@@ -32,10 +32,20 @@ bool phoneui_notify_open(void)
         return true;
     if (!phoneui_notes_init())
         return false;
+    /* (the node can come after the display: it is looked for again, but not every poll - each miss is an error in the log) */
+    static unsigned skip = 0u;
+    if (skip > 0u)
+    {
+        skip--;
+        return false;
+    }
     const char* path = Dmod_GetEnv("PHONEUI_NOTIFY");
     void* node = Dmod_FileOpen((path != NULL && path[0] != '\0') ? path : NOTIFY_NODE, "r");
     if (node == NULL)
+    {
+        skip = 120u;                    /* the poll is twice a second: a minute */
         return false;
+    }
     dmnotify_subscribe_t subscribe;
     subscribe.module_name = SUBSCRIBER;
     int ret = Dmod_Ioctl(node, DMNOTIFY_IOCTL_CMD_SUBSCRIBE, &subscribe);     /* (what is active now comes before this returns) */

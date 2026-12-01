@@ -46,6 +46,19 @@ phoneui_view @screen epaper-240x320
 `dmview` takes the display from dmdevfs and the touches from the touch panel of the display's `friends_group`; `phoneui` claims the display
 for `/eviews/phoneui_view/phoneui.dmv`, the view built into the firmware.
 
+A board with its modules on the external flash (`configs/board/elecrow-dis08070h/ext.dmd`: 480x800 panel, the views are installed to
+`/ext/views/`) starts one phoneui for every display the system reports:
+
+```text
+phoneui
+phoneui service=phoneui@.ini
+phoneui rules=phoneui.rules
+phoneui_view @screen 480x800
+```
+
+The on-screen keyboard comes under an application that asks for text (`libdmview_rent_request_text()`): phoneui makes the rent of the
+application smaller by `kbd.h` (docs/contract.md) and rents the strip to the `keyboard` application.
+
 ## Seeing it on a PC: dmvshot
 
 `tools/dmvshot` plays the part of the display service and of the touch panel: it loads the real view, runs the real `src/ui.c` with the stub

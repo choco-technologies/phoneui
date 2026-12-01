@@ -39,6 +39,11 @@ typedef struct
 #define APP_RECT_H      275
 #define KEY_ESCAPE      0x29u                       /* USB HID usage: always the phone's, not the application's */
 
+/* The on-screen keyboard: a strip at the bottom of the application's area, rented to the `keyboard` application while the application
+ * has a text field in use (libdmview_rent_request_text()). The view says how high (`kbd.h`), else this */
+#define KBD_MODULE      "keyboard"
+#define KBD_RECT_H      300
+
 struct ui
 {
     cache_t             cache;
@@ -60,6 +65,9 @@ struct ui
     /* The arguments of the application: Dmod_Spawn() keeps the pointers for as long as the process runs, so they are not on a stack */
     char                app_name[PHONEUI_TEXT];
     char                rent_name[48];
+    uint32_t            kbd_rent;               /* The strip of the keyboard, 0: none (the application has the whole area) */
+    char                kbd_rent_name[48];
+    char*               kbd_argv[4];
     char                app_open[12];           /* "--open <channel>" of an application started from a notification */
     char*               app_argv[5];
 };
@@ -352,8 +360,11 @@ static void type_key(ui_t ui, int code, char* message, size_t size)
  * a window and has no place below them - the application is put aside (not drawn, no input, no timers) until they are gone */
 static void rent_update_visible(ui_t ui)
 {
+    const bool shown = ui->page == PAGE_APP && !ui->overlay;
     if (ui->rent != 0)
-        (void)libdmview_rent_set_visible(ui->rent, ui->page == PAGE_APP && !ui->overlay);
+        (void)libdmview_rent_set_visible(ui->rent, shown);
+    if (ui->kbd_rent != 0)
+        (void)libdmview_rent_set_visible(ui->kbd_rent, shown);
 }
 
 /* The view goes to a page (the application is what changes the page when its application ends) */
@@ -362,9 +373,83 @@ static void goto_page(ui_t ui, int page)
     set_int(&ui->cache, "goto", (int32_t)(((++ui->goto_count & 0xFFFFu) << 4) | (uint32_t)page));
 }
 
+static libdmview_rect_t app_area(ui_t ui);
+
+/* The strip of the keyboard is taken back (the keyboard ends with its claim) and the application has its whole area again */
+static void kbd_close(ui_t ui)
+{
+    if (ui->kbd_rent == 0)
+        return;
+    (void)libdmview_rent_release(ui->kbd_rent);
+    ui->kbd_rent = 0;
+    if (ui->rent != 0)
+    {
+        const libdmview_rect_t area = app_area(ui);
+        (void)libdmview_rent_set_rect(ui->rent, &area);
+    }
+}
+
+/* The height of the strip of the keyboard: what the view declares, else KBD_RECT_H - but always less than the area, so that the application is left something */
+static int32_t kbd_height(ui_t ui, const libdmview_rect_t* area)
+{
+    int32_t h = KBD_RECT_H;
+    int32_t declared = 0;
+    if (libdmview_prop_get_int(ui->cache.claim, "kbd.h", &declared) == 0 && declared > 0)
+        h = declared;
+    return (h < (int32_t)area->h) ? h : 0;
+}
+
+/*
+ * The application has a text field in use: its rent gets smaller by the height of the keyboard and the strip that is left is rented to the
+ * keyboard. The keys stay with the application (the keyboard is touched, not typed on): the characters it writes reach the application as
+ * those of a keyboard do.
+ */
+static void kbd_open(ui_t ui)
+{
+    if (ui->rent == 0 || ui->kbd_rent != 0)
+        return;
+    const libdmview_rect_t area = app_area(ui);
+    const int32_t kh = kbd_height(ui, &area);
+    if (kh == 0)
+    {
+        DMOD_LOG_ERROR("phoneui: no room for the keyboard (the area is %dx%d)\n", (int)area.w, (int)area.h);
+        return;
+    }
+    const libdmview_rect_t app = { area.x, area.y, area.w, (uint16_t)(area.h - kh) };
+    const libdmview_rect_t strip = { area.x, (int16_t)(area.y + app.h), area.w, (uint16_t)kh };
+    uint32_t rent = 0;
+    int ret = libdmview_rent_set_rect(ui->rent, &app);
+    if (ret == 0)
+        ret = libdmview_rent_create(ui->cache.claim, &strip, &rent);
+    if (ret == 0)
+        ret = libdmview_rent_name(rent, ui->kbd_rent_name, sizeof(ui->kbd_rent_name));
+    if (ret == 0)
+    {
+        ui->kbd_argv[0] = KBD_MODULE;
+        ui->kbd_argv[1] = "--display";
+        ui->kbd_argv[2] = ui->kbd_rent_name;
+        ui->kbd_argv[3] = NULL;
+        const int pid = Dmod_SpawnModule(KBD_MODULE, 3, ui->kbd_argv, NULL);
+        ret = pid < 0 ? pid : 0;
+        if (ret == 0)
+            (void)libdmview_rent_bind(rent, (uint32_t)pid);
+    }
+    if (ret != 0)
+    {
+        DMOD_LOG_ERROR("phoneui: the keyboard cannot be shown (%d)\n", ret);
+        if (rent != 0)
+            (void)libdmview_rent_release(rent);
+        (void)libdmview_rent_set_rect(ui->rent, &area);
+        return;
+    }
+    ui->kbd_rent = rent;
+    rent_update_visible(ui);
+}
+
 /* The rent is taken back: the application's claim is gone, which is what it ends by */
 static void app_close(ui_t ui)
 {
+    kbd_close(ui);
     if (ui->rent == 0)
         return;
     (void)libdmview_rent_set_focus(ui->rent, false);
@@ -509,6 +594,19 @@ void ui_handle(ui_t ui, const libdmview_event_t* ev)
             app_close(ui);
             if (ui->page == PAGE_APP)
                 goto_page(ui, PAGE_APPS);
+        }
+        else if (ui->kbd_rent != 0 && (uint32_t)value == ui->kbd_rent)
+            kbd_close(ui);                                          /* the keyboard ended by itself: the application has its area back */
+    }
+    else if (strncmp(name, "rent.text.", 10) == 0)
+    {
+        /* The application of the rent wants the keyboard, or is done with it (only the one that runs is heard) */
+        if (ui->rent != 0 && (uint32_t)value == ui->rent)
+        {
+            if (strcmp(name + 10, "on") == 0)
+                kbd_open(ui);
+            else
+                kbd_close(ui);
         }
     }
     else if (strcmp(name, "rent.open") == 0)

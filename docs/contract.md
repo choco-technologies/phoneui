@@ -35,6 +35,7 @@ Texts are at most 48 bytes (a property holds 64).
 | `a<i>.icon` | text | its icon: the path of the icon without `.dmvi` (`/eviews/icons/hello`). The view draws that file, as it is (48 x 48): an image the application chooses (dmvs_html `data-dmod-src`) |
 | `goto` | int | the application moves the view to a page: the value modulo 16 is the page, the rest counts (so that the same page can be asked for again) |
 | `app.x`, `app.y`, `app.w`, `app.h` | int | the area of page 6 (an application) in the view's coordinates: the rent of the screen an application gets. The view declares it (the default of the property); the application reads it when it launches one (without, the e-paper's 0,19,240x275) |
+| `kbd.h` | int | the height of the strip of the on-screen keyboard at the bottom of the application's area (default 300). When the application of the rent asks for text (`libdmview_rent_request_text()`, event `rent.text.on`) its rent gets smaller by this much and the strip is rented to the `keyboard` application; `rent.text.off` (or the end of the application) gives the area back |
 | `q0` .. `q8` | 0/1 | the quick settings tiles, in the order Wi-Fi, 4G, Bluetooth, LoRa, GPS, airplane, backlight, vibrate, DND |
 | `q.level` | 0..10 | the backlight's segments |
 | `q.battery` | text | the line under them |

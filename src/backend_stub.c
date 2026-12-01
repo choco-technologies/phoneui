@@ -15,6 +15,23 @@
  * applications (phoneui_backend_apps). See phoneui_backend.h.
  */
 
+/* A node that is not there (no driver on this board) is looked for again only after a pause: each try is an error in the log.
+   *skip counts the polls to let by; the state is polled twice a second, so the pause is a minute. */
+#define NODE_PROBE_PAUSE 120u
+
+static void* open_node_polled(const char* path, const char* mode, unsigned* skip)
+{
+    if (*skip > 0u)
+    {
+        (*skip)--;
+        return NULL;
+    }
+    void* node = Dmod_FileOpen(path, mode);
+    if (node == NULL)
+        *skip = NODE_PROBE_PAUSE;
+    return node;
+}
+
 /* ---- The Wi-Fi: the node of the driver (the interface wlan0: /dev/wlan0, where the `wifi` tool looks for it) ---- */
 
 #define WIFI_NODE       "/dev/wlan0"
@@ -23,7 +40,8 @@
 /* The state of the radio; a negative errno when there is no such node (no Wi-Fi driver) or it does not answer */
 static int wifi_status(dmdrvi_wifi_status_t* status)
 {
-    void* node = Dmod_FileOpen(WIFI_NODE, "r+");
+    static unsigned skip = 0u;
+    void* node = open_node_polled(WIFI_NODE, "r+", &skip);
     if (node == NULL)
         return -ENODEV;
     memset(status, 0, sizeof(*status));
@@ -50,8 +68,9 @@ static int wifi_set_enabled(bool enabled)
 /* The battery now; a negative errno when there is no such node (the board has no gauge) or it does not answer */
 static int battery_status(dmdrvi_battery_status_t* status)
 {
+    static unsigned skip = 0u;
     const char* path = Dmod_GetEnv("PHONEUI_BATTERY");
-    void* node = Dmod_FileOpen((path != NULL && path[0] != '\0') ? path : BATTERY_NODE, "r");
+    void* node = open_node_polled((path != NULL && path[0] != '\0') ? path : BATTERY_NODE, "r", &skip);
     if (node == NULL)
         return -ENODEV;
     memset(status, 0, sizeof(*status));
@@ -323,14 +342,12 @@ void phoneui_backend_store_action(phoneui_backend_t backend, int tab, int row, c
 /* ---- The applications: the icons ---- */
 
 #define ICONS_DIR       "/eviews/icons"             /* dmod-boot: the icons of the flash modules (dmf-get --icons-dir) */
+#define EXT_ICONS_DIR   "/ext/icons"                /* the icons of the modules on the external flash */
 #define ICON_SUFFIX     ".dmvi"
 
-size_t phoneui_backend_apps(phoneui_backend_t backend, phoneui_app_t apps[PHONEUI_APPS])
+/* The icons of one directory, added to the list (by name) */
+static size_t scan_icons(const char* dir, phoneui_app_t apps[PHONEUI_APPS], size_t count)
 {
-    (void)backend;
-    const char* dir = Dmod_GetEnv("PHONEUI_ICONS");
-    if (dir == NULL || dir[0] == '\0')
-        dir = ICONS_DIR;
     size_t dir_length = strlen(dir);
     while (dir_length > 1 && dir[dir_length - 1U] == '/')
         dir_length--;
@@ -338,15 +355,14 @@ size_t phoneui_backend_apps(phoneui_backend_t backend, phoneui_app_t apps[PHONEU
     /* The directory without the slashes at its end (Dmod's printf has no "%.*s") */
     char base[PHONEUI_ICON_PATH];
     if (dir_length >= sizeof(base))
-        return 0;
+        return count;
     memcpy(base, dir, dir_length);
     base[dir_length] = '\0';
 
     void* handle = Dmod_OpenDir(dir);
     if (handle == NULL)
-        return 0;
+        return count;
     const size_t suffix = sizeof(ICON_SUFFIX) - 1U;
-    size_t count = 0;
     const char* entry;
     while ((entry = Dmod_ReadDir(handle)) != NULL)
     {
@@ -376,6 +392,16 @@ size_t phoneui_backend_apps(phoneui_backend_t backend, phoneui_app_t apps[PHONEU
     }
     Dmod_CloseDir(handle);
     return count;
+}
+
+size_t phoneui_backend_apps(phoneui_backend_t backend, phoneui_app_t apps[PHONEUI_APPS])
+{
+    (void)backend;
+    const char* dir = Dmod_GetEnv("PHONEUI_ICONS");
+    if (dir != NULL && dir[0] != '\0')
+        return scan_icons(dir, apps, 0);
+    /* The icons of the modules of the firmware, then those of the modules put on the external flash */
+    return scan_icons(EXT_ICONS_DIR, apps, scan_icons(ICONS_DIR, apps, 0));
 }
 
 void phoneui_backend_request(phoneui_backend_t backend, const char* what, char* message, size_t size)

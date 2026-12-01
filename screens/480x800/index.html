@@ -13,8 +13,13 @@ const scr=['home','menu','detail','apphost'];
 const pnum=[0,1,7,6];
 let page=0;
 function go(s){closeShade();for(let i=0;i<4;i++){if(scr[i]===s){$(scr[i]).classList.add('active');if(page!==pnum[i]){page=pnum[i];dmod.emit('page',pnum[i]);}}else $(scr[i]).classList.remove('active');}}
-function openShade(){$('shade').classList.add('open')}
-function closeShade(){$('shade').classList.remove('open')}
+/* What lies over the page (the shade, the lock screen) covers an application's rent too: the application is told to be put aside
+   (the event "overlay" - 1 when something is over, 0 when nothing is) and the owner hides its rent, as it does on any other page */
+let shadeOn=false,lockOn=false,overOn=false;
+function overlay(){const o=shadeOn||lockOn;if(o!==overOn){overOn=o;dmod.emit('overlay',o?1:0);}}
+function openShade(){shadeOn=true;$('shade').classList.add('open');overlay();}
+function closeShade(){shadeOn=false;$('shade').classList.remove('open');overlay();}
+function setLock(on){lockOn=on;if(on)$('lock').classList.add('open');else $('lock').classList.remove('open');overlay();}
 $('widget').onclick=()=>openShade();
 $('status').onclick=()=>openShade();
 $('nb-back').onclick=()=>{if(page===6)go('menu');else go('home');};
@@ -22,9 +27,9 @@ $('nb-home').onclick=()=>go('home');
 $('nb-menu').onclick=()=>go('menu');
 $('closeshade').onclick=()=>closeShade();
 $('handle').onclick=()=>closeShade();
-$('lockbtn').onclick=()=>{closeShade();$('lock').classList.add('open')};
-$('unlockbtn').onclick=()=>$('lock').classList.remove('open');
-$('lock').onclick=()=>$('lock').classList.remove('open');
+$('lockbtn').onclick=()=>{closeShade();setLock(true)};
+$('unlockbtn').onclick=()=>setLock(false);
+$('lock').onclick=()=>setLock(false);
 for(let i=0;i<4;i++){$('app'+i).onclick=()=>go('detail');}
 /* where an application lives: the area of its page (the owner rents it to the application: app.* are read by phoneui) */
 dmod.prop('app.x',0);dmod.prop('app.y',42);dmod.prop('app.w',480);dmod.prop('app.h',700);

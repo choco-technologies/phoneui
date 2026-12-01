@@ -47,6 +47,7 @@ Texts are at most 48 bytes (a property holds 64).
 | Event | Value | When |
 |-------|-------|------|
 | `page` | 0 home, 1 apps, 2 inbox, 3 chat, 4 quick settings, 5 store, 6 an application | a page opened (the application refreshes what it shows; leaving page 6 ends the application) |
+| `overlay` | 1: the shade or the lock screen was opened over the page, 0: nothing is over it now | an application in a rent is put aside while something is over the page (the rent is hidden: not drawn, no input, no timers) and comes back when nothing is. A rent has no place below what the owner draws: it is not a window |
 | `launch` | the cell of the grid (0..23, the order of `a<i>`) | an application's icon was touched: the application starts it in a rent of the screen (page 6, which the view opens itself) |
 | `dock` | the tile 0..3 | a tile of the dock that is not a page of the view (phone, mesh, maps: there is nothing behind them yet) |
 | `notification` | the row | a notification of the home screen was touched: the application of its source is started |

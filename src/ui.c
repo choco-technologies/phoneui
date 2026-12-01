@@ -55,6 +55,7 @@ struct ui
     unsigned            app_count;
     int                 page;                   /* The page of the view */
     uint32_t            rent;                   /* The rent of the application that runs, 0: none */
+    bool                overlay;                /* The shade or the lock screen is over the page: the rent is put aside */
     uint32_t            goto_count;             /* Makes every request for a page another value of the property */
     /* The arguments of the application: Dmod_Spawn() keeps the pointers for as long as the process runs, so they are not on a stack */
     char                app_name[PHONEUI_TEXT];
@@ -347,6 +348,14 @@ static void type_key(ui_t ui, int code, char* message, size_t size)
 
 /* ---- An application in a rent ---- */
 
+/* The application is shown when its page is open and nothing is over it: the owner draws the shade and the lock screen, a rent is not
+ * a window and has no place below them - the application is put aside (not drawn, no input, no timers) until they are gone */
+static void rent_update_visible(ui_t ui)
+{
+    if (ui->rent != 0)
+        (void)libdmview_rent_set_visible(ui->rent, ui->page == PAGE_APP && !ui->overlay);
+}
+
 /* The view goes to a page (the application is what changes the page when its application ends) */
 static void goto_page(ui_t ui, int page)
 {
@@ -433,8 +442,8 @@ static void app_launch(ui_t ui, int index, bool with_open, uint32_t open, char* 
     (void)libdmview_rent_bind(rent, (uint32_t)pid);
     (void)libdmview_rent_set_escape(rent, KEY_ESCAPE);
     (void)libdmview_rent_set_focus(rent, true);
-    (void)libdmview_rent_set_visible(rent, ui->page == PAGE_APP);
     ui->rent = rent;
+    rent_update_visible(ui);
     DMOD_LOG_INFO("phoneui: %s (pid %d) runs in the rent %s\n", app->name, pid, name);
 }
 
@@ -476,11 +485,16 @@ void ui_handle(ui_t ui, const libdmview_event_t* ev)
         if (ui->rent != 0)
         {
             if (value == PAGE_APP)
-                (void)libdmview_rent_set_visible(ui->rent, true);   /* its application's page: shown */
+                rent_update_visible(ui);                            /* its application's page: shown */
             else
                 app_close(ui);                                      /* any other: the application ends */
         }
         ui_show_all(ui);                                           /* a page opens: what it shows is up to date */
+    }
+    else if (strcmp(name, "overlay") == 0)
+    {
+        ui->overlay = value != 0;
+        rent_update_visible(ui);
     }
     else if (strcmp(name, "launch") == 0)
     {

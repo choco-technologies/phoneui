@@ -7,6 +7,7 @@
  * not there yet - so that the page can be designed in a browser. The data of the lists is the page's own sample text.
  */
 (function () {
+    document.documentElement.classList.add('browser-preview');
     const props = {};
     const listeners = {};
     const QUICK = 9;

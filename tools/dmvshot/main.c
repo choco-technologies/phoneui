@@ -217,7 +217,7 @@ int main(int argc, char* argv[])
         phoneui_notes_put("meshcore", 1, "#general", "Marek: kto na szlaku?");
         phoneui_notes_put("sms", 1, "Anna", "B\xC4\x99" "d\xC4\x99" " o 18, zostaw klucze\xE2\x80\xA6");
     }
-    s.ui = ui_new(s.claim, backend);
+    s.ui = ui_new(s.claim, backend, NULL);
     ui_show_all(s.ui);
     settle(&s, 200);
 
@@ -248,6 +248,40 @@ int main(int argc, char* argv[])
                     end++;
             }
             swipe(&s, v[0], v[1], v[2], v[3]);
+        }
+        else if (strncmp(step, "key:", 4) == 0)
+        {
+            const char* end;
+            const uint16_t code = (uint16_t)number(step + 4, &end);
+            const uint32_t codepoint = (*end == ',') ? (uint32_t)number(end + 1, NULL) : 0U;
+            (void)libdmview_key(s.view, code, codepoint, true, 0);
+            (void)libdmview_key(s.view, code, codepoint, false, 0);
+            settle(&s, 300);
+        }
+        else if (strncmp(step, "prop:", 5) == 0)
+        {
+            const char* value = strchr(step + 5, '=');
+            char name[32], text[64];
+            const size_t length = value != NULL ? (size_t)(value - (step + 5)) : 0U;
+            bool matches = false;
+            if (length > 0 && length < sizeof(name))
+            {
+                memcpy(name, step + 5, length);
+                name[length] = '\0';
+                int32_t integer = 0;
+                if (libdmview_prop_get_int(s.claim, name, &integer) == 0)
+                {
+                    Dmod_SnPrintf(text, sizeof(text), "%d", (int)integer);
+                    matches = strcmp(text, value + 1) == 0;
+                }
+                else if (libdmview_prop_get_string(s.claim, name, text, sizeof(text)) == 0)
+                    matches = strcmp(text, value + 1) == 0;
+            }
+            if (!matches)
+            {
+                Dmod_Printf("dmvshot: expected %s\n", step + 5);
+                failed++;
+            }
         }
         else if (strncmp(step, "emit:", 5) == 0)
         {

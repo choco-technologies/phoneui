@@ -12,8 +12,15 @@
 
 typedef struct ui* ui_t;
 
+/** Optional on-screen keyboard for this display. The strings must outlive the UI. */
+typedef struct
+{
+    const char* module;
+    const char* node;
+} ui_keyboard_t;
+
 /** @param claim  the claim of the display the view is shown on (libdmview_claim) */
-ui_t ui_new(uint32_t claim, phoneui_backend_t backend);
+ui_t ui_new(uint32_t claim, phoneui_backend_t backend, const ui_keyboard_t* keyboard);
 void ui_free(ui_t ui);
 /** Properties the view did not take (it has none of that name): the contract is broken */
 uint32_t ui_failures(ui_t ui);
@@ -24,6 +31,8 @@ void ui_show_all(ui_t ui);
 void ui_show_status(ui_t ui);
 /** The notifications of the home screen, when they changed since they were shown */
 void ui_show_notifications(ui_t ui);
+/** Advance the lifecycle of the on-screen keyboard. */
+void ui_update_keyboard(ui_t ui);
 /** What the view asked for */
 void ui_handle(ui_t ui, const libdmview_event_t* event);
 

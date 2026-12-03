@@ -19,7 +19,7 @@
  *
  * It is started as a service (configs/phoneui.ini): the display is waited for.
  *
- *   phoneui [<view>] [<display>] [--launch <application>]
+ *   phoneui [<view>] [<display>] [--launch <application>] [--keyboard-module <module> --keyboard-node <device>]
  *
  * --launch starts an application of the launcher (a module with an icon) at once, as a touch on its icon would - a phone that is a kiosk of
  * one application, a test of the rent from a shell.
@@ -47,15 +47,26 @@ int main(int argc, char* argv[])
 {
     const char* positional[2] = { NULL, NULL };
     const char* launch = NULL;
+    ui_keyboard_t keyboard = { 0 };
     for (int i = 1, n = 0; i < argc; i++)
     {
         if (strcmp(argv[i], "--launch") == 0 && i + 1 < argc)
             launch = argv[++i];
+        else if (strcmp(argv[i], "--keyboard-module") == 0 && i + 1 < argc)
+            keyboard.module = argv[++i];
+        else if (strcmp(argv[i], "--keyboard-node") == 0 && i + 1 < argc)
+            keyboard.node = argv[++i];
         else if (n < 2)
             positional[n++] = argv[i];
     }
     const char* view = (positional[0] != NULL && positional[0][0] != '\0') ? positional[0] : DEFAULT_VIEW;
     const char* display = (positional[1] != NULL && positional[1][0] != '\0') ? positional[1] : NULL;
+
+    if ((keyboard.module == NULL) != (keyboard.node == NULL))
+    {
+        DMOD_LOG_ERROR("phoneui: --keyboard-module and --keyboard-node must be set together\n");
+        return -EINVAL;
+    }
 
     dmosi_semaphore_t wakeup = dmosi_semaphore_create(0, 1);
     if (wakeup == NULL)
@@ -65,7 +76,7 @@ int main(int argc, char* argv[])
     if (!wait_for(view, wakeup, VIEW_WAIT_MS))
     {
         DMOD_LOG_ERROR("phoneui: no view %s\n", view);
-        Dmod_Printf("Usage: phoneui [<view>] [<display>]\n");
+        Dmod_Printf("Usage: phoneui [<view>] [<display>] [--launch <application>] [--keyboard-module <module> --keyboard-node <device>]\n");
         return -ENOENT;
     }
 
@@ -85,7 +96,7 @@ int main(int argc, char* argv[])
     }
 
     phoneui_backend_t backend = phoneui_backend_new();
-    ui_t ui = ui_new(claim, backend);
+    ui_t ui = ui_new(claim, backend, &keyboard);
     if (backend == NULL || ui == NULL)
     {
         phoneui_backend_free(backend);
@@ -105,6 +116,7 @@ int main(int argc, char* argv[])
             break;                                              /* the claim is gone - the display with it */
         if (got == 0)
             ui_handle(ui, &ev);
+        ui_update_keyboard(ui);
         ui_show_status(ui);                                     /* the clock moves */
         (void)phoneui_notify_open();                            /* (the node of the notifications can come after the display) */
         ui_show_notifications(ui);

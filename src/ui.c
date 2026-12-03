@@ -1,4 +1,5 @@
 #include "dmod.h"
+#include "dmosi.h"
 #include "ui.h"
 #include <string.h>
 #include <errno.h>
@@ -28,6 +29,7 @@ typedef struct
 #define TYPED_MAX       36U                         /* Bytes of the text of the search bar */
 
 /* The pages of the view (docs/contract.md, `page`) */
+#define PAGE_HOME       0
 #define PAGE_APPS       1
 #define PAGE_APP        6                           /* an application, in a rent */
 
@@ -37,12 +39,15 @@ typedef struct
 #define APP_RECT_Y      19
 #define APP_RECT_W      240
 #define APP_RECT_H      275
-#define KEY_ESCAPE      0x29u                       /* USB HID usage: always the phone's, not the application's */
+/* USB HID usages for editing and leaving the active view. */
+#define KEY_ENTER       0x28u
+#define KEY_ESCAPE      0x29u
+#define KEY_BACKSPACE   0x2Au
 
 /* The on-screen keyboard: a strip at the bottom of the application's area, rented to the `keyboard` application while the application
  * has a text field in use (libdmview_rent_request_text()). The view says how high (`kbd.h`), else this */
-#define KBD_MODULE      "keyboard"
 #define KBD_RECT_H      300
+#define KBD_START_TICKS 5000U
 
 struct ui
 {
@@ -58,6 +63,9 @@ struct ui
     bool                typing;                 /* The search bar is where the keys go: it shows a cursor */
     phoneui_app_t       apps[PHONEUI_APPS];     /* The applications of the list, as the view shows them */
     unsigned            app_count;
+    unsigned            app_slots[PHONEUI_APPS];
+    unsigned            app_slot_count;
+    unsigned            app_slot_limit;
     int                 page;                   /* The page of the view */
     uint32_t            rent;                   /* The rent of the application that runs, 0: none */
     bool                overlay;                /* The shade or the lock screen is over the page: the rent is put aside */
@@ -65,9 +73,14 @@ struct ui
     /* The arguments of the application: Dmod_Spawn() keeps the pointers for as long as the process runs, so they are not on a stack */
     char                app_name[PHONEUI_TEXT];
     char                rent_name[48];
-    uint32_t            kbd_rent;               /* The strip of the keyboard, 0: none (the application has the whole area) */
+    ui_keyboard_t       keyboard;
+    bool                kbd_requested;
+    bool                kbd_ready;
+    uint32_t            kbd_rent;
+    uint32_t            kbd_pid;
+    uint32_t            kbd_started;
     char                kbd_rent_name[48];
-    char*               kbd_argv[4];
+    char*               kbd_argv[6];
     char                app_open[12];           /* "--open <channel>" of an application started from a notification */
     char*               app_argv[5];
 };
@@ -240,19 +253,58 @@ static void show_store(ui_t ui)
     }
 }
 
-/* The applications that have an icon: a cell of the grid each - its name and its icon, which the view draws from the file */
+/* Module names use ASCII; leave bytes outside that range as they are. */
+static unsigned char fold_ascii(unsigned char ch)
+{
+    return ch >= 'A' && ch <= 'Z' ? (unsigned char)(ch + ('a' - 'A')) : ch;
+}
+
+static bool matches_query(const char* name, const char* query)
+{
+    if (*query == '\0')
+        return true;
+    for (; *name != '\0'; name++)
+    {
+        const char* text = name;
+        const char* pattern = query;
+        while (*text != '\0' && *pattern != '\0' && fold_ascii(*text) == fold_ascii(*pattern))
+        {
+            text++;
+            pattern++;
+        }
+        if (*pattern == '\0')
+            return true;
+    }
+    return false;
+}
+
+/* The grid indexes visible results. Launching resolves each cell back to the full app list. */
 static void show_apps(ui_t ui)
 {
-    ui->app_count = (unsigned)phoneui_backend_apps(ui->backend, ui->apps);
-    for (unsigned i = 0; i < PHONEUI_APPS; i++)
+    const char* query = ui->page == PAGE_APPS ? ui->typed : "";
+    ui->app_slot_count = 0;
+    for (unsigned i = 0; i < ui->app_count && ui->app_slot_count < ui->app_slot_limit; i++)
     {
-        if (i < ui->app_count)
-        {
-            set_indexed_text(&ui->cache, "a", i, "name", ui->apps[i].name);
-            set_indexed_text(&ui->cache, "a", i, "icon", ui->apps[i].icon);
-        }
-        set_indexed_int(&ui->cache, "a", i, "on", i < ui->app_count);       /* (last: the cell is shown with its name and icon) */
+        if (matches_query(ui->apps[i].name, query))
+            ui->app_slots[ui->app_slot_count++] = i;
     }
+    for (unsigned slot = 0; slot < ui->app_slot_limit; slot++)
+    {
+        const bool shown = slot < ui->app_slot_count;
+        if (shown)
+        {
+            const phoneui_app_t* app = &ui->apps[ui->app_slots[slot]];
+            set_indexed_text(&ui->cache, "a", slot, "name", app->name);
+            set_indexed_text(&ui->cache, "a", slot, "icon", app->icon);
+        }
+        set_indexed_int(&ui->cache, "a", slot, "on", shown);
+    }
+}
+
+static void refresh_apps(ui_t ui)
+{
+    ui->app_count = (unsigned)phoneui_backend_apps(ui->backend, ui->apps);
+    show_apps(ui);
 }
 
 void ui_show_all(ui_t ui)
@@ -263,7 +315,7 @@ void ui_show_all(ui_t ui)
     show_thread(ui);
     show_quick(ui);
     show_store(ui);
-    show_apps(ui);
+    refresh_apps(ui);
 }
 
 /* A line at the bottom for the user (the view shows it for a moment): the text changes with every one, or the view would not see it */
@@ -275,13 +327,15 @@ static void toast(ui_t ui, const char* message)
 }
 
 /* What the view asked for */
-/* The characters the keyboard writes: appended to the search bar of the home page (UTF-8) */
+/* The home and apps search fields share the same editor. */
 static void show_typed(ui_t ui)
 {
     char text[TYPED_MAX + 2];
-    Dmod_SnPrintf(text, sizeof(text), "%s|", ui->typed);          /* the cursor says the keys go here */
+    Dmod_SnPrintf(text, sizeof(text), "%s%s", ui->typed, ui->typing ? "|" : "");
     set_text(&ui->cache, "search.text", text);
-    set_int(&ui->cache, "search.on", ui->typing);
+    set_int(&ui->cache, "search.on", ui->typing || ui->typed[0] != '\0');
+    if (ui->page == PAGE_APPS)
+        show_apps(ui);
 }
 
 
@@ -314,6 +368,9 @@ static unsigned encode_utf8(uint32_t cp, char* out)
 
 static void type_char(ui_t ui, uint32_t codepoint)
 {
+    if (codepoint < 0x20U || codepoint == 0x7FU || codepoint > 0x10FFFFU ||
+        (codepoint >= 0xD800U && codepoint <= 0xDFFFU))
+        return;
     char bytes[4];
     size_t length = strlen(ui->typed);
     unsigned n = encode_utf8(codepoint, bytes);
@@ -335,21 +392,22 @@ static void type_erase(ui_t ui)
     show_typed(ui);
 }
 
-/* A key the keyboard gave that is no character: Backspace, Enter, Escape */
+static void kbd_close(ui_t ui);
+
 static void type_key(ui_t ui, int code, char* message, size_t size)
 {
-    if (code == 0x2A)
+    if (code == (int)KEY_BACKSPACE)
         type_erase(ui);
-    else if (code == 0x29)
+    else if (code == (int)KEY_ESCAPE || code == (int)KEY_ENTER)
     {
-        ui->typed[0] = '\0';                                    /* Escape: the field is cleared and deselected */
+        if (code == (int)KEY_ESCAPE || ui->page == PAGE_HOME)
+        {
+            if (code == (int)KEY_ENTER && ui->typed[0] != '\0')
+                Dmod_SnPrintf(message, size, "Search: %s", ui->typed);
+            ui->typed[0] = '\0';
+        }
         ui->typing = false;
-        show_typed(ui);
-    }
-    else if (code == 0x28 && ui->typed[0] != '\0')
-    {
-        Dmod_SnPrintf(message, size, "Search: %s", ui->typed);
-        ui->typed[0] = '\0';
+        kbd_close(ui);
         show_typed(ui);
     }
 }
@@ -363,8 +421,12 @@ static void rent_update_visible(ui_t ui)
     const bool shown = ui->page == PAGE_APP && !ui->overlay;
     if (ui->rent != 0)
         (void)libdmview_rent_set_visible(ui->rent, shown);
+    const bool searching = ui->page == PAGE_APPS && !ui->overlay && ui->typing;
+    const bool keyboard_visible = ui->kbd_rent != 0 && ui->kbd_ready && (shown || searching);
     if (ui->kbd_rent != 0)
-        (void)libdmview_rent_set_visible(ui->kbd_rent, shown);
+        (void)libdmview_rent_set_visible(ui->kbd_rent, keyboard_visible);
+    if (ui->keyboard.module != NULL)
+        set_int(&ui->cache, "search.keyboard", keyboard_visible && searching);
 }
 
 /* The view goes to a page (the application is what changes the page when its application ends) */
@@ -375,75 +437,105 @@ static void goto_page(ui_t ui, int page)
 
 static libdmview_rect_t app_area(ui_t ui);
 
-/* The strip of the keyboard is taken back (the keyboard ends with its claim) and the application has its whole area again */
+/* Releasing the strip lets its process close the input device and exit normally. */
 static void kbd_close(ui_t ui)
 {
+    ui->kbd_requested = false;
     if (ui->kbd_rent == 0)
         return;
     (void)libdmview_rent_release(ui->kbd_rent);
     ui->kbd_rent = 0;
+    ui->kbd_ready = false;
     if (ui->rent != 0)
     {
         const libdmview_rect_t area = app_area(ui);
         (void)libdmview_rent_set_rect(ui->rent, &area);
     }
+    rent_update_visible(ui);
 }
 
-/* The height of the strip of the keyboard: what the view declares, else KBD_RECT_H - but always less than the area, so that the application is left something */
-static int32_t kbd_height(ui_t ui, const libdmview_rect_t* area)
+static void kbd_start(ui_t ui)
 {
-    int32_t h = KBD_RECT_H;
-    int32_t declared = 0;
-    if (libdmview_prop_get_int(ui->cache.claim, "kbd.h", &declared) == 0 && declared > 0)
-        h = declared;
-    return (h < (int32_t)area->h) ? h : 0;
-}
-
-/*
- * The application has a text field in use: its rent gets smaller by the height of the keyboard and the strip that is left is rented to the
- * keyboard. The keys stay with the application (the keyboard is touched, not typed on): the characters it writes reach the application as
- * those of a keyboard do.
- */
-static void kbd_open(ui_t ui)
-{
-    if (ui->rent == 0 || ui->kbd_rent != 0)
-        return;
     const libdmview_rect_t area = app_area(ui);
-    const int32_t kh = kbd_height(ui, &area);
-    if (kh == 0)
+    int32_t height = KBD_RECT_H;
+    (void)libdmview_prop_get_int(ui->cache.claim, "kbd.h", &height);
+    if (height <= 0 || height >= (int32_t)area.h)
     {
-        DMOD_LOG_ERROR("phoneui: no room for the keyboard (the area is %dx%d)\n", (int)area.w, (int)area.h);
+        DMOD_LOG_ERROR("phoneui: no room for the keyboard\n");
+        ui->kbd_requested = false;
         return;
     }
-    const libdmview_rect_t app = { area.x, area.y, area.w, (uint16_t)(area.h - kh) };
-    const libdmview_rect_t strip = { area.x, (int16_t)(area.y + app.h), area.w, (uint16_t)kh };
-    uint32_t rent = 0;
-    int ret = libdmview_rent_set_rect(ui->rent, &app);
+
+    const libdmview_rect_t app = { area.x, area.y, area.w, (uint16_t)(area.h - height) };
+    const libdmview_rect_t strip = { area.x, (int16_t)(area.y + app.h), area.w, (uint16_t)height };
+    int ret = ui->rent != 0 ? libdmview_rent_set_rect(ui->rent, &app) : 0;
     if (ret == 0)
-        ret = libdmview_rent_create(ui->cache.claim, &strip, &rent);
+        ret = libdmview_rent_create(ui->cache.claim, &strip, &ui->kbd_rent);
     if (ret == 0)
-        ret = libdmview_rent_name(rent, ui->kbd_rent_name, sizeof(ui->kbd_rent_name));
+        ret = libdmview_rent_set_visible(ui->kbd_rent, false);
+    if (ret == 0)
+        ret = libdmview_rent_name(ui->kbd_rent, ui->kbd_rent_name, sizeof(ui->kbd_rent_name));
     if (ret == 0)
     {
-        ui->kbd_argv[0] = KBD_MODULE;
+        ui->kbd_argv[0] = (char*)ui->keyboard.module;
         ui->kbd_argv[1] = "--display";
         ui->kbd_argv[2] = ui->kbd_rent_name;
-        ui->kbd_argv[3] = NULL;
-        const int pid = Dmod_SpawnModule(KBD_MODULE, 3, ui->kbd_argv, NULL);
-        ret = pid < 0 ? pid : 0;
-        if (ret == 0)
-            (void)libdmview_rent_bind(rent, (uint32_t)pid);
+        ui->kbd_argv[3] = "--node";
+        ui->kbd_argv[4] = (char*)ui->keyboard.node;
+        const int pid = Dmod_SpawnModule(ui->keyboard.module, 5, ui->kbd_argv, NULL);
+        if (pid > 0)
+        {
+            ui->kbd_pid = (uint32_t)pid;
+            ui->kbd_started = dmosi_get_tick_count();
+            ret = libdmview_rent_bind(ui->kbd_rent, ui->kbd_pid);
+        }
+        else
+            ret = pid < 0 ? pid : -ENOSYS;
     }
     if (ret != 0)
     {
-        DMOD_LOG_ERROR("phoneui: the keyboard cannot be shown (%d)\n", ret);
-        if (rent != 0)
-            (void)libdmview_rent_release(rent);
-        (void)libdmview_rent_set_rect(ui->rent, &area);
-        return;
+        DMOD_LOG_ERROR("phoneui: cannot show the keyboard (%d)\n", ret);
+        if (ui->kbd_rent != 0)
+            kbd_close(ui);
+        else
+        {
+            ui->kbd_requested = false;
+            if (ui->rent != 0)
+                (void)libdmview_rent_set_rect(ui->rent, &area);
+        }
     }
-    ui->kbd_rent = rent;
-    rent_update_visible(ui);
+}
+
+void ui_update_keyboard(ui_t ui)
+{
+    if (ui->kbd_pid != 0)
+    {
+        dmosi_process_t process = dmosi_process_find_by_id(ui->kbd_pid);
+        if (process == NULL || dmosi_process_get_state(process) == DMOSI_PROCESS_STATE_TERMINATED)
+        {
+            ui->kbd_pid = 0;
+            if (ui->kbd_rent != 0)
+                kbd_close(ui);
+        }
+        else if (ui->kbd_rent != 0 && !ui->kbd_ready && dmosi_get_tick_count() - ui->kbd_started >= KBD_START_TICKS)
+        {
+            DMOD_LOG_WARN("phoneui: keyboard did not claim its area\n");
+            kbd_close(ui);
+        }
+    }
+    /* Keep argv and the rent name intact until the previous process has exited. */
+    if (ui->kbd_requested && ui->kbd_pid == 0 && !ui->overlay &&
+        ((ui->page == PAGE_APPS && ui->typing) || (ui->page == PAGE_APP && ui->rent != 0)))
+        kbd_start(ui);
+}
+
+static void kbd_open(ui_t ui)
+{
+    if (ui->keyboard.module != NULL && ui->keyboard.node != NULL)
+    {
+        ui->kbd_requested = true;
+        ui_update_keyboard(ui);
+    }
 }
 
 /* The rent is taken back: the application's claim is gone, which is what it ends by */
@@ -534,7 +626,7 @@ static void app_launch(ui_t ui, int index, bool with_open, uint32_t open, char* 
 
 static bool launch_by_name(ui_t ui, const char* name, bool with_open, uint32_t open)
 {
-    show_apps(ui);
+    refresh_apps(ui);
     for (unsigned i = 0; i < ui->app_count; i++)
     {
         if (strcmp(ui->apps[i].name, name) != 0)
@@ -563,17 +655,13 @@ void ui_handle(ui_t ui, const libdmview_event_t* ev)
 
     if (strcmp(name, "page") == 0)
     {
+        if (value != PAGE_APP)
+            app_close(ui);
         ui->page = value;
         ui->typing = false;                                         /* the field is deselected with the page, and empty */
         ui->typed[0] = '\0';
         show_typed(ui);
-        if (ui->rent != 0)
-        {
-            if (value == PAGE_APP)
-                rent_update_visible(ui);                            /* its application's page: shown */
-            else
-                app_close(ui);                                      /* any other: the application ends */
-        }
+        rent_update_visible(ui);
         ui_show_all(ui);                                           /* a page opens: what it shows is up to date */
     }
     else if (strcmp(name, "overlay") == 0)
@@ -584,7 +672,8 @@ void ui_handle(ui_t ui, const libdmview_event_t* ev)
     else if (strcmp(name, "launch") == 0)
     {
         DMOD_LOG_INFO("phoneui: launch %d\n", value);
-        app_launch(ui, value, false, 0, message, sizeof(message));
+        const int index = value >= 0 && (unsigned)value < ui->app_slot_count ? (int)ui->app_slots[value] : -1;
+        app_launch(ui, index, false, 0, message, sizeof(message));
     }
     else if (strcmp(name, "rent.closed") == 0)
     {
@@ -610,7 +699,13 @@ void ui_handle(ui_t ui, const libdmview_event_t* ev)
         }
     }
     else if (strcmp(name, "rent.open") == 0)
-        ;                                                           /* (the view of the application is shown by the display's service) */
+    {
+        if (ui->kbd_rent != 0 && (uint32_t)value == ui->kbd_rent)
+        {
+            ui->kbd_ready = true;
+            rent_update_visible(ui);
+        }
+    }
     else if (strcmp(name, "dock") == 0)
     {
         static const char* const DOCK[] = { "phone", "chat", "mesh", "maps" };
@@ -660,17 +755,26 @@ void ui_handle(ui_t ui, const libdmview_event_t* ev)
         ;                                                       /* nothing to do yet */
     else if (strcmp(name, "search") == 0)
     {
-        ui->typing = true;                                          /* a tap on the search bar selects it: the keys go there */
-        show_typed(ui);
+        if (!ui->overlay && (ui->page == PAGE_HOME || ui->page == PAGE_APPS))
+        {
+            ui->typing = true;
+            show_typed(ui);
+            if (ui->page == PAGE_APPS)
+                kbd_open(ui);
+        }
     }
     else if (strcmp(name, "char") == 0)
     {
-        if (ui->typing)                                             /* with no field selected the keys go nowhere */
+        if (!ui->overlay && (ui->typing || ui->page == PAGE_APPS))
+        {
+            /* On a keyboard-equipped device, typing in the drawer starts a search. */
+            ui->typing = true;
             type_char(ui, (uint32_t)ev->value);
+        }
     }
     else if (strcmp(name, "key") == 0)
     {
-        if (ui->typing)
+        if (!ui->overlay && (ui->typing || (ui->page == PAGE_APPS && ui->typed[0] != '\0')))
             type_key(ui, value, message, sizeof(message));
         else if (value == (int)KEY_ESCAPE && ui->page == PAGE_APP)
         {
@@ -684,7 +788,7 @@ void ui_handle(ui_t ui, const libdmview_event_t* ev)
         toast(ui, message);
 }
 
-ui_t ui_new(uint32_t claim, phoneui_backend_t backend)
+ui_t ui_new(uint32_t claim, phoneui_backend_t backend, const ui_keyboard_t* keyboard)
 {
     ui_t ui = Dmod_Malloc(sizeof(*ui));
     if (ui == NULL)
@@ -692,6 +796,11 @@ ui_t ui_new(uint32_t claim, phoneui_backend_t backend)
     memset(ui, 0, sizeof(*ui));
     ui->cache.claim = claim;
     ui->backend = backend;
+    if (keyboard != NULL)
+        ui->keyboard = *keyboard;
+    int32_t slots = 0;
+    (void)libdmview_prop_get_int(claim, "apps.slots", &slots);
+    ui->app_slot_limit = slots > 0 && slots <= (int32_t)PHONEUI_APPS ? (unsigned)slots : PHONEUI_APPS;
     return ui;
 }
 

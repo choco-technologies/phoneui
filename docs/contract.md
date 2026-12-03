@@ -15,7 +15,7 @@ Texts are at most 48 bytes (a property holds 64).
 | `clock` | text `"09:41"` | the status bar and the big clock of the home screen |
 | `date` | text | the date under the clock |
 | `home.line` | text | the line under the date (the mesh, the GPS) |
-| `search.text`, `search.on` | text, 0/1 | what the keyboard wrote and whether the search bar of the home page shows it (else its hint) |
+| `search.text`, `search.on` | text, 0/1 | query (with a cursor while editing) and whether the home or apps search field shows it instead of the hint |
 | `battery` | 0..100 | the number and one of five icons in the status bar |
 | `charging` | 0/1 | the charging icon instead of the battery's |
 | `signal` | 0..4 | the bars of the cellular network |
@@ -35,7 +35,9 @@ Texts are at most 48 bytes (a property holds 64).
 | `a<i>.icon` | text | its icon: the path of the icon without `.dmvi` (`/eviews/icons/hello`). The view draws that file, as it is (48 x 48): an image the application chooses (dmvs_html `data-dmod-src`) |
 | `goto` | int | the application moves the view to a page: the value modulo 16 is the page, the rest counts (so that the same page can be asked for again) |
 | `app.x`, `app.y`, `app.w`, `app.h` | int | the area of page 6 (an application) in the view's coordinates: the rent of the screen an application gets. The view declares it (the default of the property); the application reads it when it launches one (without, the e-paper's 0,19,240x275) |
-| `kbd.h` | int | the height of the strip of the on-screen keyboard at the bottom of the application's area (default 300). When the application of the rent asks for text (`libdmview_rent_request_text()`, event `rent.text.on`) its rent gets smaller by this much and the strip is rented to the `keyboard` application; `rent.text.off` (or the end of the application) gives the area back |
+| `apps.slots` | int | number of app cells in this view (default 24) |
+| `search.keyboard` | 0/1 | the app drawer can shorten its scrollable results area while an on-screen keyboard is visible |
+| `kbd.h` | int | the height of the strip of the on-screen keyboard at the bottom of the application's area (default 300). When the application of the rent asks for text (`libdmview_rent_request_text()`, event `rent.text.on`) its rent gets smaller by this much and the strip is rented to the configured keyboard module; `rent.text.off` (or the end of the application) gives the area back |
 | `q0` .. `q8` | 0/1 | the quick settings tiles, in the order Wi-Fi, 4G, Bluetooth, LoRa, GPS, airplane, backlight, vibrate, DND |
 | `q.level` | 0..10 | the backlight's segments |
 | `q.battery` | text | the line under them |
@@ -52,7 +54,7 @@ Texts are at most 48 bytes (a property holds 64).
 | `launch` | the cell of the grid (0..23, the order of `a<i>`) | an application's icon was touched: the application starts it in a rent of the screen (page 6, which the view opens itself) |
 | `dock` | the tile 0..3 | a tile of the dock that is not a page of the view (phone, mesh, maps: there is nothing behind them yet) |
 | `notification` | the row | a notification of the home screen was touched: the application of its source is started |
-| `char` | Unicode | a key that gives a character went down (from libdmview_key): the application writes it in the search bar |
+| `char` | Unicode | a key that gives a character went down (from libdmview_key): the application writes it in the focused search field; in the apps drawer a physical key can also start a search |
 | `key` | USB HID usage | a key that gives none went down: Backspace erases, Escape clears, Enter takes the text (a toast) |
 | `mods` | bits | the modifiers changed (shift 1, ctrl 2, alt 4, sym 8, caps 16) - not used yet |
 | `inbox.tab` | 0 all, 1 sms, 2 mesh, 3 chats | a tab of the inbox: the application sets the rows of the filtered list |
@@ -66,3 +68,5 @@ Texts are at most 48 bytes (a property holds 64).
 ## What the view does by itself
 
 Moving between its pages, the look of the tabs and chips, hiding and showing what a property says. Nothing that needs the phone.
+
+The apps search filters launcher module names as text arrives. Visible slots carry the filtered names and icons; `launch` still uses the visible slot number. Backspace removes one UTF-8 character, Enter retains the results and closes editing, and Escape clears the query. A display can use just a physical keyboard, or opt into an additional on-screen module with `--keyboard-module NAME --keyboard-node PATH` in its PhoneUI service. The module receives `--display RENT --node PATH`, claims the strip after initialization, and exits when its claim is released. The display's normal input pipeline sends both sources to the same keyboard focus.

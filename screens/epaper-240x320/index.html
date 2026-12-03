@@ -43,7 +43,7 @@
   <div class="tile small dock" id="dock4" style="left:190px;top:234px"><i class="ph-bold ph-squares-four "></i></div>
 </div>
 <div class="page" id="apps">
-  <div class="abs" id="apps-search" style="left:10px;top:5px;width:220px;height:22px;border:2px solid #000;border-radius:11px"><i class="ph-bold ph-magnifying-glass abs" style="left:8px;top:3px;font-size:14px"></i><span class="abs t12" style="left:30px;top:2px">Search apps</span></div>
+  <div class="abs" id="apps-search" style="left:10px;top:5px;width:220px;height:22px;border:2px solid #000;border-radius:11px"><i class="ph-bold ph-magnifying-glass abs" style="left:8px;top:3px;font-size:14px"></i><span id="apps-search-hint" class="abs t12" style="left:30px;top:2px">Search apps</span><span id="apps-search-text" class="abs t12 hidden" style="left:30px;top:2px"></span></div>
   <div id="pager"><div id="pgs"><div class="appspage" id="ap0">
     <div class="app hidden" id="app0" style="left:0px;top:0px"><img class="aimg" id="aimg0" src="appicon.png" data-dmod-src="a0.icon"><div class="lbl" id="albl0">Application</div></div>
     <div class="app hidden" id="app1" style="left:60px;top:0px"><img class="aimg" id="aimg1" src="appicon.png" data-dmod-src="a1.icon"><div class="lbl" id="albl1">Application</div></div>
@@ -278,8 +278,17 @@ dmod.onchange('date', () => homeDate.innerText = dmod.get('date'));
 const homeLine = document.getElementById('home-line');
 dmod.onchange('home.line', () => homeLine.innerText = dmod.get('home.line'));
 const searchHint = document.getElementById('search-hint'), searchText = document.getElementById('search-text');
-dmod.onchange('search.text', () => searchText.innerText = dmod.get('search.text'));
-dmod.onchange('search.on', () => { shown(searchText, dmod.get('search.on')); shown(searchHint, !dmod.get('search.on')); });
+const appsSearchHint = document.getElementById('apps-search-hint'), appsSearchText = document.getElementById('apps-search-text');
+dmod.onchange('search.text', () => {
+    searchText.innerText = dmod.get('search.text');
+    appsSearchText.innerText = dmod.get('search.text');
+    if (page === 1) appsPage(0);
+});
+dmod.onchange('search.on', () => {
+    const shownText = dmod.get('search.on') > 0;
+    shown(searchText, shownText); shown(searchHint, !shownText);
+    shown(appsSearchText, shownText); shown(appsSearchHint, !shownText);
+});
 
 /* signal: one of five icons */
 const sg0 = document.querySelector('.sg0'), sg1 = document.querySelector('.sg1'), sg2 = document.querySelector('.sg2'),
@@ -350,8 +359,10 @@ function dock(i) {
 /* ---- apps ----------------------------------------------------------------------------------------------------------------------- */
 /* an application of the grid: the application starts it in a rent of the screen (page 6 is where it is) */
 function launch(i) {
-    dmod.emit('launch', i);
-    go(6);
+    if (dmod.get('a' + i + '.on') > 0) {
+        dmod.emit('launch', i);
+        go(6);
+    }
 }
 /* the applications the application lists: a cell, its name and its icon (an image the application names: the icons directory + its name) */
 for (let i = 0; i < 24; i++) {
@@ -365,6 +376,7 @@ for (let i = 0; i < 24; i++) {
 /* the application moves the view to a page (the value modulo 16; the rest counts, so that the same page can be asked for again) */
 /* where an application lives (the owner rents it that area; phoneui reads app.*) */
 dmod.prop('app.x', 0); dmod.prop('app.y', 19); dmod.prop('app.w', 240); dmod.prop('app.h', 275);
+dmod.prop('apps.slots', 24);
 dmod.prop('goto', 0);
 dmod.onchange('goto', () => go(dmod.get('goto') % 16));
 const pager = document.getElementById('pager');

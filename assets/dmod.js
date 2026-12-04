@@ -39,6 +39,7 @@
         const tick = () => {
             const d = new Date();
             set('clock', String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'));
+            set('date', d.toLocaleDateString('en-GB', { weekday: 'long', month: 'long', day: 'numeric' }));
         };
         tick();
         setInterval(tick, 10000);

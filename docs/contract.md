@@ -16,8 +16,9 @@ Texts are at most 48 bytes (a property holds 64).
 | `date` | text | the date under the clock |
 | `home.line` | text | the line under the date (the mesh, the GPS) |
 | `search.text`, `search.on` | text, 0/1 | query (with a cursor while editing) and whether the home or apps search field shows it instead of the hint |
-| `battery` | 0..100 | the number and one of five icons in the status bar |
-| `charging` | 0/1 | the charging icon instead of the battery's |
+| `battery` | -1 or 0..100 | the percentage on the status bar. -1 means unavailable |
+| `charging` | 0/1 | the battery gauge reports charging |
+| `externalPower` | 0/1 | the service is configured to run on external power without a battery |
 | `signal` | 0..4 | the bars of the cellular network |
 | `wifi`, `bt`, `gps`, `lora` | 0/1 | the indicator is shown (`wifi`: connected to a network) |
 | `toast` | text | a line at the bottom for a moment. The text must change for the view to see it (the application alternates a trailing space) |
@@ -42,7 +43,7 @@ Texts are at most 48 bytes (a property holds 64).
 | `kbd.h` | int | the height of the strip of the on-screen keyboard at the bottom of the application's area (default 300). When the application of the rent asks for text (`libdmview_rent_request_text()`, event `rent.text.on`) its rent gets smaller by this much and the strip is rented to the configured keyboard module; `rent.text.off` (or the end of the application) gives the area back |
 | `q0` .. `q8` | 0/1 | the quick settings tiles, in the order Wi-Fi radio enabled, 4G, Bluetooth, LoRa, GPS, airplane, backlight, vibrate, DND |
 | `q.level` | -1 or 0..10 | backlight level reported by the display. -1 means unavailable |
-| `q.battery` | text | the line under them |
+| `q.battery` | text | the power status in quick settings |
 | `store.kicker`, `store.title`, `store.text` | text | the banner of the store |
 | `s<0..2>.kind` | 0/1 | a row of the store |
 | `s<i>.title`, `.sub`, `.button` | text | its texts; the button says GET, OPEN or UPDATE |

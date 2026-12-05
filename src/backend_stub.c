@@ -83,6 +83,7 @@ struct phoneui_backend
 {
     int32_t  on[PHONEUI_QUICK];
     const char* display_node;
+    bool external_power;
     int32_t  installed[PHONEUI_STORE_ROWS * 3];     /* by tab * rows + row */
 };
 
@@ -112,7 +113,7 @@ static void copy(char* to, size_t size, const char* from)
     Dmod_SnPrintf(to, size, "%s", from);
 }
 
-phoneui_backend_t phoneui_backend_new(const char* display_node)
+phoneui_backend_t phoneui_backend_new(const char* display_node, bool external_power)
 {
     phoneui_backend_t backend = Dmod_Malloc(sizeof(*backend));
     if (backend == NULL)
@@ -121,6 +122,7 @@ phoneui_backend_t phoneui_backend_new(const char* display_node)
     static const int32_t on[PHONEUI_QUICK] = { 1, 1, 0, 1, 1, 0, 1, 1, 0 };
     memcpy(backend->on, on, sizeof(on));
     backend->display_node = display_node;
+    backend->external_power = external_power;
     backend->installed[1] = 1;                      /* "Paper Reader" is OPEN */
     return backend;
 }
@@ -159,19 +161,36 @@ static void clock_status(phoneui_status_t* status)
     phoneui_clock_text(now.seconds, env_int("PHONEUI_UTC_OFFSET", 60), eu, status->clock, sizeof(status->clock), status->date, sizeof(status->date));
 }
 
+static void power_status(phoneui_backend_t backend, phoneui_status_t* status)
+{
+    status->battery = -1;
+    status->external_power = backend->external_power;
+    if (backend->external_power)
+    {
+        copy(status->battery_line, sizeof(status->battery_line), "External power");
+        return;
+    }
+
+    dmdrvi_battery_status_t battery;
+    if (battery_status(&battery) != 0)
+        battery.valid = 0U;
+
+    const bool state_valid = (battery.valid & DMDRVI_BATTERY_VALID_STATE) != 0U;
+    const bool absent = state_valid && battery.state == DMDRVI_BATTERY_STATE_NOT_PRESENT;
+    if (!absent && (battery.valid & DMDRVI_BATTERY_VALID_PERCENT) != 0U && battery.percent <= 100U)
+        status->battery = battery.percent;
+    else
+        battery.valid &= ~DMDRVI_BATTERY_VALID_PERCENT;
+    status->charging = state_valid && battery.state == DMDRVI_BATTERY_STATE_CHARGING;
+    phoneui_battery_line(&battery, status->battery_line, sizeof(status->battery_line));
+}
+
 void phoneui_backend_status(phoneui_backend_t backend, phoneui_status_t* status)
 {
     memset(status, 0, sizeof(*status));
     clock_status(status);
     copy(status->line, sizeof(status->line), "3 mesh nodes  ·  GPS fix");
-    dmdrvi_battery_status_t battery;
-    if (battery_status(&battery) == 0 && (battery.valid & DMDRVI_BATTERY_VALID_PERCENT) != 0U)
-    {
-        status->battery = battery.percent;
-        status->charging = (battery.valid & DMDRVI_BATTERY_VALID_STATE) != 0U && battery.state == DMDRVI_BATTERY_STATE_CHARGING;
-    }
-    else
-        status->battery = 82;                           /* (no gauge: made up, like the rest of the stub) */
+    power_status(backend, status);
     status->signal = 4;
     dmdrvi_wifi_status_t wifi;
     if (wifi_status(&wifi) == 0)
@@ -291,11 +310,6 @@ void phoneui_backend_quick(phoneui_backend_t backend, phoneui_quick_t* quick)
     uint8_t brightness;
     int ret = brightness_ioctl(backend, DMDRVI_IOCTL_GFX_GET_BRIGHTNESS, &brightness);
     quick->level = ret == 0 ? (int32_t)((brightness * PHONEUI_LEVELS + UINT8_MAX / 2u) / UINT8_MAX) : -1;
-    dmdrvi_battery_status_t battery;
-    if (battery_status(&battery) == 0)
-        phoneui_battery_line(&battery, quick->battery, sizeof(quick->battery));
-    else
-        copy(quick->battery, sizeof(quick->battery), "Battery 82%  ·  about 2 days left");
 }
 
 void phoneui_backend_quick_toggle(phoneui_backend_t backend, int tile, char* message, size_t size)

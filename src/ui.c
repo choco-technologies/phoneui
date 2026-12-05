@@ -165,6 +165,8 @@ void ui_show_status(ui_t ui)
     set_text(&ui->cache, "home.line", s.line);
     set_int(&ui->cache, "battery", s.battery);
     set_int(&ui->cache, "charging", s.charging);
+    set_int(&ui->cache, "externalPower", s.external_power);
+    set_text(&ui->cache, "q.battery", s.battery_line);
     set_int(&ui->cache, "signal", s.signal);
     set_int(&ui->cache, "wifi", s.wifi);
     set_int(&ui->cache, "q0", s.wifi_enabled);
@@ -254,7 +256,6 @@ static void show_quick(ui_t ui)
         set_int(&ui->cache, name, q.on[i]);
     }
     set_int(&ui->cache, "q.level", q.level);
-    set_text(&ui->cache, "q.battery", q.battery);
 }
 
 static void show_store(ui_t ui)

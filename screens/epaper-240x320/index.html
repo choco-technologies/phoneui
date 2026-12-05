@@ -13,8 +13,8 @@
   <span class="clock" id="st-clock">09:41</span>
   <i class="ph-bold ph-cell-signal-none ico sg sg0 hidden"></i><i class="ph-bold ph-cell-signal-low ico sg sg1 hidden"></i><i class="ph-bold ph-cell-signal-medium ico sg sg2 hidden"></i><i class="ph-bold ph-cell-signal-high ico sg sg3 hidden"></i><i class="ph-bold ph-cell-signal-full ico sg sg4"></i>
   <i class="ph-bold ph-wifi-high ico" id="st-wifi"></i><i class="ph-bold ph-broadcast ico" id="st-lora"></i><i class="ph-bold ph-map-pin ico" id="st-gps"></i><i class="ph-bold ph-bluetooth ico hidden" id="st-bt"></i>
-  <span class="pct" id="st-pct">82</span>
-  <i class="ph-bold ph-battery-empty ico bt bt0 hidden"></i><i class="ph-bold ph-battery-low ico bt bt1 hidden"></i><i class="ph-bold ph-battery-medium ico bt bt2 hidden"></i><i class="ph-bold ph-battery-high ico bt bt3"></i><i class="ph-bold ph-battery-full ico bt bt4 hidden"></i><i class="ph-bold ph-battery-charging ico bt btc hidden"></i>
+  <span class="pct" id="st-pct"></span>
+  <i class="ph-bold ph-battery-empty ico bt bt0 hidden"></i><i class="ph-bold ph-battery-low ico bt bt1 hidden"></i><i class="ph-bold ph-battery-medium ico bt bt2 hidden"></i><i class="ph-bold ph-battery-high ico bt bt3 hidden"></i><i class="ph-bold ph-battery-full ico bt bt4 hidden"></i><i class="ph-bold ph-battery-charging ico bt btc hidden"></i><i class="ph-bold ph-plug ico bt hidden" id="st-plug"></i>
 </div>
 <div class="page active" id="home">
   <div class="abs big" id="home-clock">09:41</div>
@@ -164,7 +164,7 @@
   <div class="seg" id="lv7" style="left:169px;top:235px"><div class="lyr fill" id="lv7-f"></div></div>
   <div class="seg" id="lv8" style="left:188px;top:235px"><div class="lyr fill" id="lv8-f"></div></div>
   <div class="seg" id="lv9" style="left:207px;top:235px"><div class="lyr fill" id="lv9-f"></div></div>
-  <div class="abs t10" style="left:10px;top:257px;width:220px" id="q-battery">Battery 82%  ·  about 2 days left</div>
+  <div class="abs t10" style="left:10px;top:257px;width:220px" id="q-battery">Battery status unavailable</div>
 </div>
 <div class="page" id="store">
   <div class="title">Store</div>
@@ -240,8 +240,9 @@ function lit(el, on) {
 /* status */
 dmod.prop('clock', '09:41');
 dmod.prop('date', 'Saturday, 7 November');
-dmod.prop('battery', 82);
+dmod.prop('battery', -1);
 dmod.prop('charging', 0);
+dmod.prop('externalPower', 0);
 dmod.prop('signal', 4);
 dmod.prop('wifi', 1);
 dmod.prop('bt', 0);
@@ -255,7 +256,7 @@ dmod.prop('search.text', '');
 dmod.prop('search.on', 0);
 /* quick settings */
 dmod.prop('q.level', 6);
-dmod.prop('q.battery', '');
+dmod.prop('q.battery', 'Battery status unavailable');
 /* chat */
 dmod.prop('chat.title', '');
 dmod.prop('chat.sub', '');
@@ -303,18 +304,28 @@ dmod.onchange('bt', () => shown(document.getElementById('st-bt'), dmod.get('bt')
 dmod.onchange('gps', () => shown(document.getElementById('st-gps'), dmod.get('gps')));
 dmod.onchange('lora', () => shown(document.getElementById('st-lora'), dmod.get('lora')));
 
-/* battery: the number and one of five icons, the charging one over them */
 const stPct = document.getElementById('st-pct');
+const stPlug = document.getElementById('st-plug');
 const bt0 = document.querySelector('.bt0'), bt1 = document.querySelector('.bt1'), bt2 = document.querySelector('.bt2'),
       bt3 = document.querySelector('.bt3'), bt4 = document.querySelector('.bt4'), btc = document.querySelector('.btc');
 function showBattery() {
-    const b = dmod.get('battery'), c = dmod.get('charging');
-    stPct.innerText = String(b);
-    shown(bt0, !c && b < 10); shown(bt1, !c && b >= 10 && b < 35); shown(bt2, !c && b >= 35 && b < 65);
-    shown(bt3, !c && b >= 65 && b < 90); shown(bt4, !c && b >= 90); shown(btc, c);
+    const external = dmod.get('externalPower') > 0;
+    const b = dmod.get('battery');
+    const charging = !external && dmod.get('charging') > 0;
+    const hasPercent = !external && b >= 0;
+    const showLevel = hasPercent && !charging;
+    stPct.innerText = hasPercent ? String(b) : '';
+    shown(stPlug, external);
+    shown(bt0, showLevel && b < 10);
+    shown(bt1, showLevel && b >= 10 && b < 35);
+    shown(bt2, showLevel && b >= 35 && b < 65);
+    shown(bt3, showLevel && b >= 65 && b < 90);
+    shown(bt4, showLevel && b >= 90);
+    shown(btc, charging);
 }
 dmod.onchange('battery', showBattery);
 dmod.onchange('charging', showBattery);
+dmod.onchange('externalPower', showBattery);
 
 /* the toast: a line at the bottom for two seconds */
 const toast = document.getElementById('toast');

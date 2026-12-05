@@ -46,8 +46,10 @@ typedef struct
     char    clock[8];                   /**< "09:41" */
     char    date[PHONEUI_TEXT];         /**< "Saturday, 7 November" */
     char    line[PHONEUI_TEXT];         /**< The line under the date of the home screen */
-    int32_t battery;                    /**< 0..100 */
-    int32_t charging;
+    int32_t battery;                    /**< 0..100, or -1 when unavailable */
+    int32_t charging;                  /**< 1 while the gauge reports charging */
+    int32_t external_power;            /**< 1 when configured for external power without a battery */
+    char    battery_line[PHONEUI_TEXT]; /**< Power status in the quick settings */
     int32_t signal;                     /**< 0..4 bars of the cellular network */
     int32_t wifi_enabled;              /**< The Wi-Fi radio is enabled */
     int32_t wifi, bt, gps, lora;        /**< The indicators of the status bar: 1 shown (wifi: connected to a network) */
@@ -86,7 +88,6 @@ typedef struct
 {
     int32_t on[PHONEUI_QUICK];          /**< 1: the tile is on (Wi-Fi: the radio is on, connected or not) */
     int32_t level;                      /**< The backlight, 0..PHONEUI_LEVELS */
-    char    battery[PHONEUI_TEXT];      /**< "Battery 82%  ·  about 2 days left" */
 } phoneui_quick_t;
 
 typedef struct
@@ -103,7 +104,7 @@ typedef struct
 
 typedef struct phoneui_backend* phoneui_backend_t;
 
-phoneui_backend_t phoneui_backend_new(const char* display_node);
+phoneui_backend_t phoneui_backend_new(const char* display_node, bool external_power);
 void phoneui_backend_free(phoneui_backend_t backend);
 
 void phoneui_backend_status(phoneui_backend_t backend, phoneui_status_t* status);

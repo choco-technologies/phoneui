@@ -167,6 +167,7 @@ void ui_show_status(ui_t ui)
     set_int(&ui->cache, "charging", s.charging);
     set_int(&ui->cache, "signal", s.signal);
     set_int(&ui->cache, "wifi", s.wifi);
+    set_int(&ui->cache, "q0", s.wifi_enabled);
     set_int(&ui->cache, "bt", s.bt);
     set_int(&ui->cache, "gps", s.gps);
     set_int(&ui->cache, "lora", s.lora);

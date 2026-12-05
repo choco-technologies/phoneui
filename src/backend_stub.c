@@ -174,7 +174,11 @@ void phoneui_backend_status(phoneui_backend_t backend, phoneui_status_t* status)
         status->battery = 82;                           /* (no gauge: made up, like the rest of the stub) */
     status->signal = 4;
     dmdrvi_wifi_status_t wifi;
-    status->wifi = (wifi_status(&wifi) == 0 && wifi.state == DMDRVI_WIFI_STATE_CONNECTED) ? 1 : 0;
+    if (wifi_status(&wifi) == 0)
+    {
+        status->wifi_enabled = wifi.state != DMDRVI_WIFI_STATE_OFF;
+        status->wifi = wifi.state == DMDRVI_WIFI_STATE_CONNECTED;
+    }
     status->bt = backend->on[2];
     status->gps = backend->on[4];
     status->lora = backend->on[3];

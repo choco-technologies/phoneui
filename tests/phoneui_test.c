@@ -217,6 +217,7 @@ DMOD_TEST_STEP(wifi_tile_without_a_node)
     DMOD_TEST_EXPECT_EQ(q.on[0], 0);
     phoneui_backend_status(backend, &s);
     DMOD_TEST_EXPECT_EQ(s.wifi, 0);
+    DMOD_TEST_EXPECT_EQ(s.wifi_enabled, 0);
     phoneui_backend_quick_toggle(backend, 0, message, sizeof(message));
     DMOD_TEST_EXPECT_TRUE(strcmp(message, "Wi-Fi: not available") == 0);
     phoneui_backend_quick(backend, &q);

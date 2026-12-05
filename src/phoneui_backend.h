@@ -49,6 +49,7 @@ typedef struct
     int32_t battery;                    /**< 0..100 */
     int32_t charging;
     int32_t signal;                     /**< 0..4 bars of the cellular network */
+    int32_t wifi_enabled;              /**< The Wi-Fi radio is enabled */
     int32_t wifi, bt, gps, lora;        /**< The indicators of the status bar: 1 shown (wifi: connected to a network) */
 } phoneui_status_t;
 

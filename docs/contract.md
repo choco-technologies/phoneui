@@ -40,7 +40,7 @@ Texts are at most 48 bytes (a property holds 64).
 | `apps.slots` | int | number of app cells in this view (default 24) |
 | `search.keyboard` | 0/1 | the app drawer can shorten its scrollable results area while an on-screen keyboard is visible |
 | `kbd.h` | int | the height of the strip of the on-screen keyboard at the bottom of the application's area (default 300). When the application of the rent asks for text (`libdmview_rent_request_text()`, event `rent.text.on`) its rent gets smaller by this much and the strip is rented to the configured keyboard module; `rent.text.off` (or the end of the application) gives the area back |
-| `q0` .. `q8` | 0/1 | the quick settings tiles, in the order Wi-Fi, 4G, Bluetooth, LoRa, GPS, airplane, backlight, vibrate, DND |
+| `q0` .. `q8` | 0/1 | the quick settings tiles, in the order Wi-Fi radio enabled, 4G, Bluetooth, LoRa, GPS, airplane, backlight, vibrate, DND |
 | `q.level` | -1 or 0..10 | backlight level reported by the display. -1 means unavailable |
 | `q.battery` | text | the line under them |
 | `store.kicker`, `store.title`, `store.text` | text | the banner of the store |

@@ -364,6 +364,7 @@ void phoneui_backend_store_action(phoneui_backend_t backend, int tab, int row, c
 
 #define ICONS_DIR       "/eviews/icons"             /* dmod-boot: the icons of the flash modules (dmf-get --icons-dir) */
 #define EXT_ICONS_DIR   "/ext/icons"                /* the icons of the modules on the external flash */
+#define MEDIA_DIR       "/mnt"                      /* the root of volumes mounted by automount */
 #define ICON_SUFFIX     ".dmvi"
 
 /* The icons of one directory, added to the list (by name) */
@@ -400,6 +401,8 @@ static size_t scan_icons(const char* dir, phoneui_app_t apps[PHONEUI_APPS], size
         size_t at = 0;
         while (at < count && strcmp(apps[at].name, name) < 0)
             at++;
+        if (at < count && strcmp(apps[at].name, name) == 0)
+            continue;
         if (count == PHONEUI_APPS && at == count)
             continue;                                       /* (past the last of the 24 that fit) */
         size_t last = (count == PHONEUI_APPS) ? count - 1U : count;
@@ -421,8 +424,22 @@ size_t phoneui_backend_apps(phoneui_backend_t backend, phoneui_app_t apps[PHONEU
     const char* dir = Dmod_GetEnv("PHONEUI_ICONS");
     if (dir != NULL && dir[0] != '\0')
         return scan_icons(dir, apps, 0);
-    /* The icons of the modules of the firmware, then those of the modules put on the external flash */
-    return scan_icons(EXT_ICONS_DIR, apps, scan_icons(ICONS_DIR, apps, 0));
+    size_t count = scan_icons(EXT_ICONS_DIR, apps, scan_icons(ICONS_DIR, apps, 0));
+    void* media = Dmod_OpenDir(MEDIA_DIR);
+    if (media == NULL)
+        return count;
+    const char* entry;
+    while ((entry = Dmod_ReadDir(media)) != NULL)
+    {
+        if (strcmp(entry, ".") == 0 || strcmp(entry, "..") == 0)
+            continue;
+        char icons[PHONEUI_ICON_PATH];
+        int length = Dmod_SnPrintf(icons, sizeof(icons), "%s/%s/icons", MEDIA_DIR, entry);
+        if (length > 0 && (size_t)length < sizeof(icons))
+            count = scan_icons(icons, apps, count);
+    }
+    Dmod_CloseDir(media);
+    return count;
 }
 
 void phoneui_backend_request(phoneui_backend_t backend, const char* what, char* message, size_t size)

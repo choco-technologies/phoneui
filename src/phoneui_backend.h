@@ -124,8 +124,8 @@ void phoneui_backend_store(phoneui_backend_t backend, int tab, phoneui_store_t* 
 /** The button of a row of the store: what it did, as a line for the user (the result of a stub says it is one) */
 void phoneui_backend_store_action(phoneui_backend_t backend, int tab, int row, char* message, size_t size);
 /**
- * The applications installed: the modules that have an icon (the .dmvi files of the icons directory, `/eviews/icons` - $PHONEUI_ICONS
- * says another - which `dmf-get --icons-dir` fills), by name. An application without an icon is not listed.
+ * The installed applications, by name, from the firmware, external flash and mounted volumes.
+ * PHONEUI_ICONS overrides the icon directory.
  * @return how many were stored (at most PHONEUI_APPS)
  */
 size_t phoneui_backend_apps(phoneui_backend_t backend, phoneui_app_t apps[PHONEUI_APPS]);

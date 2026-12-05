@@ -36,10 +36,10 @@ or the Elecrow notification panel shows the first three rows whenever the list c
 
 ## The applications (real)
 
-The grid of the applications lists the modules that have an **icon**: the `.dmvi` files of the icons directory - `/eviews/icons`, which dmod-boot
-fills with `dmf-get --icons-dir` (`$PHONEUI_ICONS` says another) - by name; a module without one is not listed (the first 24 are). The icon of a
-module is made from its `icon` resource (docs of dmod: "Icons"), for the screen the image was installed for. The view draws the file by the
-property `a<i>.icon` (the path without `.dmvi`), as it is - the icon of the e-paper's screen is 48 x 48, the size of the cell.
+The launcher lists applications by name from the icons installed by `dmf-get --icons-dir` in `/eviews/icons`,
+`/ext/icons` and `/mnt/<volume>/icons`. The `PHONEUI_ICONS` environment variable selects a single directory instead.
+It shows the first 24 names. The icon is made from the module's `icon` resource for the installed screen. The view reads the
+path without `.dmvi` from the `a<i>.icon` property.
 
 A touch on a cell **starts the application in a rent** of the screen (dmview's `docs/rent.md`): phoneui rents the area between the status bar and
 the buttons (page 6 of the view is empty there), starts the module with `--display NAME` (the name of the rent) and binds the rent to its process.

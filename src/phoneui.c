@@ -19,7 +19,7 @@
  *
  * It is started as a service (configs/phoneui.ini): the display is waited for.
  *
- *   phoneui [<view>] [<display>] [--launch <application>] [--keyboard-module <module> --keyboard-node <device>]
+ *   phoneui [<view>] [<display>] [--display-node <path>] [--launch <application>] [--keyboard-module <module> --keyboard-node <device>]
  *
  * --launch starts an application of the launcher (a module with an icon) at once, as a touch on its icon would - a phone that is a kiosk of
  * one application, a test of the rent from a shell.
@@ -47,11 +47,14 @@ int main(int argc, char* argv[])
 {
     const char* positional[2] = { NULL, NULL };
     const char* launch = NULL;
+    const char* display_node = NULL;
     ui_keyboard_t keyboard = { 0 };
     for (int i = 1, n = 0; i < argc; i++)
     {
         if (strcmp(argv[i], "--launch") == 0 && i + 1 < argc)
             launch = argv[++i];
+        else if (strcmp(argv[i], "--display-node") == 0 && i + 1 < argc)
+            display_node = argv[++i];
         else if (strcmp(argv[i], "--keyboard-module") == 0 && i + 1 < argc)
             keyboard.module = argv[++i];
         else if (strcmp(argv[i], "--keyboard-node") == 0 && i + 1 < argc)
@@ -76,7 +79,7 @@ int main(int argc, char* argv[])
     if (!wait_for(view, wakeup, VIEW_WAIT_MS))
     {
         DMOD_LOG_ERROR("phoneui: no view %s\n", view);
-        Dmod_Printf("Usage: phoneui [<view>] [<display>] [--launch <application>] [--keyboard-module <module> --keyboard-node <device>]\n");
+        Dmod_Printf("Usage: phoneui [<view>] [<display>] [--display-node <path>] [--launch <application>] [--keyboard-module <module> --keyboard-node <device>]\n");
         return -ENOENT;
     }
 
@@ -95,7 +98,7 @@ int main(int argc, char* argv[])
         return ret;
     }
 
-    phoneui_backend_t backend = phoneui_backend_new();
+    phoneui_backend_t backend = phoneui_backend_new(display_node);
     ui_t ui = ui_new(claim, backend, &keyboard);
     if (backend == NULL || ui == NULL)
     {

@@ -82,7 +82,7 @@ static int battery_status(dmdrvi_battery_status_t* status)
 struct phoneui_backend
 {
     int32_t  on[PHONEUI_QUICK];
-    int32_t  level;
+    const char* display_node;
     int32_t  installed[PHONEUI_STORE_ROWS * 3];     /* by tab * rows + row */
 };
 
@@ -112,7 +112,7 @@ static void copy(char* to, size_t size, const char* from)
     Dmod_SnPrintf(to, size, "%s", from);
 }
 
-phoneui_backend_t phoneui_backend_new(void)
+phoneui_backend_t phoneui_backend_new(const char* display_node)
 {
     phoneui_backend_t backend = Dmod_Malloc(sizeof(*backend));
     if (backend == NULL)
@@ -120,7 +120,7 @@ phoneui_backend_t phoneui_backend_new(void)
     memset(backend, 0, sizeof(*backend));
     static const int32_t on[PHONEUI_QUICK] = { 1, 1, 0, 1, 1, 0, 1, 1, 0 };
     memcpy(backend->on, on, sizeof(on));
-    backend->level = 6;
+    backend->display_node = display_node;
     backend->installed[1] = 1;                      /* "Paper Reader" is OPEN */
     return backend;
 }
@@ -191,13 +191,13 @@ static void contact_row(const contact_t* c, phoneui_row_t* row)
     row->badge = c->badge;
 }
 
-void phoneui_backend_notifications(phoneui_backend_t backend, phoneui_row_t rows[PHONEUI_NOTIFICATIONS])
+size_t phoneui_backend_notifications(phoneui_backend_t backend, phoneui_row_t rows[PHONEUI_NOTIFICATIONS], bool locked)
 {
     (void)backend;
     phoneui_status_t now;                               /* the notifications that came since the last look get this time */
     memset(&now, 0, sizeof(now));
     clock_status(&now);
-    phoneui_notes_rows(rows, now.clock);
+    return phoneui_notes_rows(rows, now.clock, locked);
 }
 
 uint32_t phoneui_backend_notifications_serial(phoneui_backend_t backend)
@@ -266,12 +266,27 @@ void phoneui_backend_thread(phoneui_backend_t backend, int tab, int row, phoneui
     bubble(&thread->bubbles[3], 2, "Tak, proszę. Dzięki!", "");
 }
 
+/* The app receives the node of the display it owns from the device rule. */
+static int brightness_ioctl(phoneui_backend_t backend, int command, uint8_t* brightness)
+{
+    if (backend->display_node == NULL)
+        return -ENODEV;
+    void* display = Dmod_FileOpen(backend->display_node, command == DMDRVI_IOCTL_GFX_GET_BRIGHTNESS ? "r" : "r+");
+    if (display == NULL)
+        return -ENODEV;
+    int ret = Dmod_Ioctl(display, command, brightness);
+    Dmod_FileClose(display);
+    return ret;
+}
+
 void phoneui_backend_quick(phoneui_backend_t backend, phoneui_quick_t* quick)
 {
     memcpy(quick->on, backend->on, sizeof(quick->on));
     dmdrvi_wifi_status_t wifi;
     quick->on[WIFI_TILE] = (wifi_status(&wifi) == 0 && wifi.state != DMDRVI_WIFI_STATE_OFF) ? 1 : 0;
-    quick->level = backend->level;
+    uint8_t brightness;
+    int ret = brightness_ioctl(backend, DMDRVI_IOCTL_GFX_GET_BRIGHTNESS, &brightness);
+    quick->level = ret == 0 ? (int32_t)((brightness * PHONEUI_LEVELS + UINT8_MAX / 2u) / UINT8_MAX) : -1;
     dmdrvi_battery_status_t battery;
     if (battery_status(&battery) == 0)
         phoneui_battery_line(&battery, quick->battery, sizeof(quick->battery));
@@ -300,10 +315,16 @@ void phoneui_backend_quick_toggle(phoneui_backend_t backend, int tile, char* mes
     backend->on[tile] = !backend->on[tile];
 }
 
-void phoneui_backend_quick_level(phoneui_backend_t backend, int level)
+void phoneui_backend_quick_level(phoneui_backend_t backend, int level, char* message, size_t size)
 {
-    if (level >= 0 && level <= (int)PHONEUI_LEVELS)
-        backend->level = level;
+    if (level < 1 || level > (int)PHONEUI_LEVELS)
+        return;
+    uint8_t brightness = (uint8_t)((level * UINT8_MAX + PHONEUI_LEVELS / 2u) / PHONEUI_LEVELS);
+    int ret = brightness_ioctl(backend, DMDRVI_IOCTL_GFX_SET_BRIGHTNESS, &brightness);
+    if (ret == -ENODEV || ret == -ENOTSUP || ret == -ENOTTY)
+        copy(message, size, "Brightness unavailable");
+    else if (ret != 0)
+        Dmod_SnPrintf(message, size, "Cannot change brightness (%d)", ret);
 }
 
 void phoneui_backend_store(phoneui_backend_t backend, int tab, phoneui_store_t* store)

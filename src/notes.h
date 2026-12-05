@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include "dmnotify_types.h"
 #include "phoneui_backend.h"
 
 /*
@@ -24,7 +25,7 @@ bool phoneui_notes_init(void);
 void phoneui_notes_free(void);
 
 /** A notification of `source` on `channel` came: it replaces the one of the same source and channel, or is added as the newest */
-void phoneui_notes_put(const char* source, uint32_t channel, const char* brief, const char* message);
+void phoneui_notes_put(const char* source, uint32_t channel, const char* brief, const char* message, dmnotify_privacy_t privacy);
 /** The notification of `source` on `channel` is not valid anymore */
 void phoneui_notes_remove(const char* source, uint32_t channel);
 void phoneui_notes_clear(void);
@@ -36,7 +37,7 @@ size_t phoneui_notes_count(void);
  * The rows of the home screen, the newest first (the rest of the rows are empty). `clock` ("09:41") is the time the notifications that
  * were not shown yet are stamped with - they came since the last call.
  */
-void phoneui_notes_rows(phoneui_row_t rows[PHONEUI_NOTIFICATIONS], const char* clock);
+size_t phoneui_notes_rows(phoneui_row_t rows[PHONEUI_NOTIFICATIONS], const char* clock, bool locked);
 /** The source of a row (the module that notified - the application a tap on the row opens) and its channel (what the application is told to open); false: the row is empty */
 bool phoneui_notes_source(unsigned row, char* source, size_t size, uint32_t* channel);
 

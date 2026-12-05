@@ -102,12 +102,12 @@ typedef struct
 
 typedef struct phoneui_backend* phoneui_backend_t;
 
-phoneui_backend_t phoneui_backend_new(void);
+phoneui_backend_t phoneui_backend_new(const char* display_node);
 void phoneui_backend_free(phoneui_backend_t backend);
 
 void phoneui_backend_status(phoneui_backend_t backend, phoneui_status_t* status);
 /** The rows of the home screen: the notifications of the system (dmnotify - notes.h), the newest first */
-void phoneui_backend_notifications(phoneui_backend_t backend, phoneui_row_t rows[PHONEUI_NOTIFICATIONS]);
+size_t phoneui_backend_notifications(phoneui_backend_t backend, phoneui_row_t rows[PHONEUI_NOTIFICATIONS], bool locked);
 /** Another value after every change of the notifications: the home screen is shown again when it differs */
 uint32_t phoneui_backend_notifications_serial(phoneui_backend_t backend);
 /** The module a row of the home screen is from (a tap on the row opens its application, told the channel: `--open <channel>`); false: the row is empty */
@@ -119,7 +119,7 @@ void phoneui_backend_thread(phoneui_backend_t backend, int tab, int row, phoneui
 void phoneui_backend_quick(phoneui_backend_t backend, phoneui_quick_t* quick);
 /** A tile of the quick settings was tapped; a message (a line for the user) only when it could not be done ("" otherwise) */
 void phoneui_backend_quick_toggle(phoneui_backend_t backend, int tile, char* message, size_t size);
-void phoneui_backend_quick_level(phoneui_backend_t backend, int level);
+void phoneui_backend_quick_level(phoneui_backend_t backend, int level, char* message, size_t size);
 void phoneui_backend_store(phoneui_backend_t backend, int tab, phoneui_store_t* store);
 /** The button of a row of the store: what it did, as a line for the user (the result of a stub says it is one) */
 void phoneui_backend_store_action(phoneui_backend_t backend, int tab, int row, char* message, size_t size);

@@ -209,13 +209,13 @@ int main(int argc, char* argv[])
         return 2;
     }
     (void)libdmview_attach(s.view, display);
-    phoneui_backend_t backend = phoneui_backend_new();
+    phoneui_backend_t backend = phoneui_backend_new(NULL);
     /* On the phone the notifications come from the node of dmnotify; here a few are made up, for the home screen to show its rows */
     if (phoneui_notes_init())
     {
-        phoneui_notes_put("phone", 1, "Missed call", "Tomek");
-        phoneui_notes_put("meshcore", 1, "#general", "Marek: kto na szlaku?");
-        phoneui_notes_put("sms", 1, "Anna", "B\xC4\x99" "d\xC4\x99" " o 18, zostaw klucze\xE2\x80\xA6");
+        phoneui_notes_put("phone", 1, "Missed call", "Tomek", dmnotify_privacy_full_public);
+        phoneui_notes_put("meshcore", 1, "#general", "Marek: kto na szlaku?", dmnotify_privacy_full_public);
+        phoneui_notes_put("sms", 1, "Anna", "B\xC4\x99" "d\xC4\x99" " o 18, zostaw klucze\xE2\x80\xA6", dmnotify_privacy_full_public);
     }
     s.ui = ui_new(s.claim, backend, NULL);
     ui_show_all(s.ui);

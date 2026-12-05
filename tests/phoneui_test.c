@@ -11,7 +11,7 @@
 /* Every step makes a backend of its own: the state a step changes is not the next one's */
 static phoneui_backend_t fresh(void)
 {
-    phoneui_backend_t backend = phoneui_backend_new();
+    phoneui_backend_t backend = phoneui_backend_new(NULL);
     DMOD_TEST_EXPECT_NOT_NULL(backend);
     return backend;
 }
@@ -51,7 +51,7 @@ DMOD_TEST_STEP(home_screen_has_no_notifications_of_its_own)
     phoneui_row_t rows[PHONEUI_NOTIFICATIONS];
     DMOD_TEST_EXPECT_TRUE(phoneui_notes_init());
     phoneui_notes_clear();
-    phoneui_backend_notifications(backend, rows);
+    phoneui_backend_notifications(backend, rows, false);
     DMOD_TEST_EXPECT_EQ(shown(rows), 0u);
     char source[PHONEUI_NOTE_SOURCE];
     DMOD_TEST_EXPECT_FALSE(phoneui_backend_notification_source(backend, 0, source, sizeof(source), NULL));
@@ -65,10 +65,10 @@ DMOD_TEST_STEP(notifications_are_shown_newest_first)
     DMOD_TEST_EXPECT_TRUE(phoneui_notes_init());
     phoneui_notes_clear();
     uint32_t serial = phoneui_backend_notifications_serial(backend);
-    phoneui_notes_put("meshcore", 1, "#test", "Marek: hello");
+    phoneui_notes_put("meshcore", 1, "#test", "Marek: hello", dmnotify_privacy_full_public);
     DMOD_TEST_EXPECT_TRUE(phoneui_backend_notifications_serial(backend) != serial);
-    phoneui_notes_put("sms", 1, "Anna", NULL);
-    phoneui_backend_notifications(backend, rows);
+    phoneui_notes_put("sms", 1, "Anna", NULL, dmnotify_privacy_full_public);
+    phoneui_backend_notifications(backend, rows, false);
     DMOD_TEST_EXPECT_EQ(shown(rows), 2u);
     DMOD_TEST_EXPECT_EQ(rows[0].kind, phoneui_kind_sms);
     DMOD_TEST_EXPECT_TRUE(strcmp(rows[0].title, "Anna") == 0);
@@ -92,19 +92,38 @@ DMOD_TEST_STEP(a_notification_of_the_same_channel_replaces_and_moves_up)
     phoneui_row_t rows[PHONEUI_NOTIFICATIONS];
     DMOD_TEST_EXPECT_TRUE(phoneui_notes_init());
     phoneui_notes_clear();
-    phoneui_notes_put("meshcore", 1, "#test", "1 message");
-    phoneui_notes_put("meshcore", 2, "#other", "x");
-    phoneui_notes_put("meshcore", 1, "#test", "2 messages");
+    phoneui_notes_put("meshcore", 1, "#test", "1 message", dmnotify_privacy_full_public);
+    phoneui_notes_put("meshcore", 2, "#other", "x", dmnotify_privacy_full_public);
+    phoneui_notes_put("meshcore", 1, "#test", "2 messages", dmnotify_privacy_full_public);
     DMOD_TEST_EXPECT_EQ((unsigned)phoneui_notes_count(), 2u);
-    phoneui_notes_rows(rows, "10:00");
+    phoneui_notes_rows(rows, "10:00", false);
     DMOD_TEST_EXPECT_TRUE(strcmp(rows[0].text, "2 messages") == 0);
     DMOD_TEST_EXPECT_TRUE(strcmp(rows[1].title, "#other") == 0);
     phoneui_notes_remove("meshcore", 1);
     phoneui_notes_remove("meshcore", 9);                            /* (not there: nothing happens) */
-    phoneui_notes_rows(rows, "10:01");
+    phoneui_notes_rows(rows, "10:01", false);
     DMOD_TEST_EXPECT_EQ(shown(rows), 1u);
     DMOD_TEST_EXPECT_TRUE(strcmp(rows[0].title, "#other") == 0);
     DMOD_TEST_EXPECT_TRUE(strcmp(rows[0].time, "10:00") == 0);      /* the time of a notification is when it was first shown */
+}
+
+DMOD_TEST_STEP(lock_screen_respects_notification_privacy)
+{
+    phoneui_row_t rows[PHONEUI_NOTIFICATIONS];
+    DMOD_TEST_EXPECT_TRUE(phoneui_notes_init());
+    phoneui_notes_clear();
+    phoneui_notes_put("console", 1, "Public title", "Public text", dmnotify_privacy_full_public);
+    phoneui_notes_put("sms", 1, "Sender", "Private text", dmnotify_privacy_private_message);
+    phoneui_notes_put("phone", 1, "Private title", "Hidden", dmnotify_privacy_full_private);
+
+    DMOD_TEST_EXPECT_EQ((unsigned)phoneui_notes_rows(rows, "10:00", false), 3u);
+    DMOD_TEST_EXPECT_TRUE(strcmp(rows[0].title, "Private title") == 0);
+    DMOD_TEST_EXPECT_EQ((unsigned)phoneui_notes_rows(rows, "10:00", true), 2u);
+    DMOD_TEST_EXPECT_TRUE(strcmp(rows[0].title, "Sender") == 0);
+    DMOD_TEST_EXPECT_EQ(rows[0].text[0], '\0');
+    DMOD_TEST_EXPECT_TRUE(strcmp(rows[1].text, "Public text") == 0);
+    DMOD_TEST_EXPECT_EQ(rows[2].kind, phoneui_kind_none);
+    phoneui_notes_clear();
 }
 
 DMOD_TEST_STEP(the_oldest_notification_makes_room_and_long_texts_are_cut)
@@ -113,15 +132,15 @@ DMOD_TEST_STEP(the_oldest_notification_makes_room_and_long_texts_are_cut)
     DMOD_TEST_EXPECT_TRUE(phoneui_notes_init());
     phoneui_notes_clear();
     for (uint32_t i = 0; i < PHONEUI_NOTES + 2u; i++)
-        phoneui_notes_put("app", i, "brief", "text");
+        phoneui_notes_put("app", i, "brief", "text", dmnotify_privacy_full_public);
     DMOD_TEST_EXPECT_EQ((unsigned)phoneui_notes_count(), PHONEUI_NOTES);
     /* 30 x "ż" (2 bytes each) do not fit the 47 bytes of a field: 23 whole letters are kept */
     char text[61];
     for (unsigned i = 0; i < 30; i++)
         memcpy(text + 2 * i, "\xC5\xBC", 2);
     text[60] = '\0';
-    phoneui_notes_put("app", 100, text, text);
-    phoneui_notes_rows(rows, "10:00");
+    phoneui_notes_put("app", 100, text, text, dmnotify_privacy_full_public);
+    phoneui_notes_rows(rows, "10:00", false);
     DMOD_TEST_EXPECT_EQ((int)strlen(rows[0].title), 46);
     DMOD_TEST_EXPECT_EQ((int)strlen(rows[0].text), 46);
     DMOD_TEST_EXPECT_EQ(rows[0].kind, phoneui_kind_chat);
@@ -178,12 +197,12 @@ DMOD_TEST_STEP(quick_settings_keep_state)
     DMOD_TEST_EXPECT_EQ(message[0], '\0');                      /* (what is done says nothing) */
     phoneui_backend_quick_toggle(backend, 99, message, sizeof(message));    /* out of range: ignored */
     DMOD_TEST_EXPECT_EQ(message[0], '\0');
-    phoneui_backend_quick_level(backend, 3);
-    phoneui_backend_quick(backend, &q);
-    DMOD_TEST_EXPECT_EQ(q.level, 3);
-    phoneui_backend_quick_level(backend, 11);                   /* out of range: ignored */
-    phoneui_backend_quick(backend, &q);
-    DMOD_TEST_EXPECT_EQ(q.level, 3);
+    DMOD_TEST_EXPECT_EQ(q.level, -1);
+    phoneui_backend_quick_level(backend, 3, message, sizeof(message));
+    DMOD_TEST_EXPECT_TRUE(message[0] != '\0');
+    message[0] = '\0';
+    phoneui_backend_quick_level(backend, 11, message, sizeof(message));
+    DMOD_TEST_EXPECT_EQ(message[0], '\0');
     phoneui_backend_free(backend);
 }
 

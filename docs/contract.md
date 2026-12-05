@@ -24,6 +24,8 @@ Texts are at most 48 bytes (a property holds 64).
 | `n<0..2>.kind` | 0 none, 1 sms, 2 mesh, 3 call, 4 chat | a row of the home screen's notifications (the newest three of dmnotify) and its icon (set last: the row appears with its texts) |
 | `n<i>.title`, `.text`, `.time` | text | its texts |
 | `n<i>.badge` | int | unread messages, 0: no badge |
+| `n.count` | int | number of active notifications in the Elecrow panel |
+| `ln<i>.kind`, `.title`, `.text` | int, text, text | lock-screen rows with fields allowed by notification privacy |
 | `m<0..4>.kind` | as above | a row of the inbox and the tag (SMS, MESH, CALL, CHAT); 0: no row |
 | `m<i>.initial`, `.title`, `.text`, `.time` | text | the avatar's letter and the texts |
 | `m<i>.badge` | int | unread messages: the number, the row's avatar and name inverted / bold |
@@ -39,7 +41,7 @@ Texts are at most 48 bytes (a property holds 64).
 | `search.keyboard` | 0/1 | the app drawer can shorten its scrollable results area while an on-screen keyboard is visible |
 | `kbd.h` | int | the height of the strip of the on-screen keyboard at the bottom of the application's area (default 300). When the application of the rent asks for text (`libdmview_rent_request_text()`, event `rent.text.on`) its rent gets smaller by this much and the strip is rented to the configured keyboard module; `rent.text.off` (or the end of the application) gives the area back |
 | `q0` .. `q8` | 0/1 | the quick settings tiles, in the order Wi-Fi, 4G, Bluetooth, LoRa, GPS, airplane, backlight, vibrate, DND |
-| `q.level` | 0..10 | the backlight's segments |
+| `q.level` | -1 or 0..10 | backlight level reported by the display. -1 means unavailable |
 | `q.battery` | text | the line under them |
 | `store.kicker`, `store.title`, `store.text` | text | the banner of the store |
 | `s<0..2>.kind` | 0/1 | a row of the store |

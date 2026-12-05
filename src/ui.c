@@ -58,6 +58,7 @@ struct ui
     int                 thread_tab;         /* the tab and the row of the open conversation */
     int                 thread_row;
     unsigned            toasts;
+    bool                notification_panel;
     uint32_t            notes_serial;       /* the notifications the home screen shows (phoneui_backend_notifications_serial()) */
     char                typed[TYPED_MAX + 1];   /* What the keyboard wrote (UTF-8) */
     bool                typing;                 /* The search bar is where the keys go: it shows a cursor */
@@ -185,12 +186,30 @@ static void show_rows(ui_t ui, const char* prefix, const phoneui_row_t* rows, un
     }
 }
 
+static void show_notification_panel_rows(ui_t ui, const char* prefix, const phoneui_row_t rows[PHONEUI_NOTIFICATIONS])
+{
+    for (unsigned i = 0; i < PHONEUI_NOTIFICATIONS; i++)
+    {
+        set_indexed_text(&ui->cache, prefix, i, "title", rows[i].title);
+        set_indexed_text(&ui->cache, prefix, i, "text", rows[i].text);
+        set_indexed_int(&ui->cache, prefix, i, "kind", rows[i].kind);
+    }
+}
+
 static void show_home(ui_t ui)
 {
     phoneui_row_t rows[PHONEUI_NOTIFICATIONS];
     ui->notes_serial = phoneui_backend_notifications_serial(ui->backend);
-    phoneui_backend_notifications(ui->backend, rows);
-    show_rows(ui, "n", rows, PHONEUI_NOTIFICATIONS, false);
+    size_t count = phoneui_backend_notifications(ui->backend, rows, false);
+    if (!ui->notification_panel)
+    {
+        show_rows(ui, "n", rows, PHONEUI_NOTIFICATIONS, false);
+        return;
+    }
+    set_int(&ui->cache, "n.count", (int32_t)count);
+    show_notification_panel_rows(ui, "n", rows);
+    (void)phoneui_backend_notifications(ui->backend, rows, true);
+    show_notification_panel_rows(ui, "ln", rows);
 }
 
 void ui_show_notifications(ui_t ui)
@@ -668,6 +687,8 @@ void ui_handle(ui_t ui, const libdmview_event_t* ev)
     {
         ui->overlay = value != 0;
         rent_update_visible(ui);
+        if (ui->overlay)
+            show_quick(ui);
     }
     else if (strcmp(name, "launch") == 0)
     {
@@ -730,7 +751,7 @@ void ui_handle(ui_t ui, const libdmview_event_t* ev)
     }
     else if (strcmp(name, "level") == 0)
     {
-        phoneui_backend_quick_level(ui->backend, value);
+        phoneui_backend_quick_level(ui->backend, value, message, sizeof(message));
         show_quick(ui);
     }
     else if (strcmp(name, "store.tab") == 0)
@@ -798,6 +819,8 @@ ui_t ui_new(uint32_t claim, phoneui_backend_t backend, const ui_keyboard_t* keyb
     ui->backend = backend;
     if (keyboard != NULL)
         ui->keyboard = *keyboard;
+    int32_t count;
+    ui->notification_panel = libdmview_prop_get_int(claim, "n.count", &count) == 0;
     int32_t slots = 0;
     (void)libdmview_prop_get_int(claim, "apps.slots", &slots);
     ui->app_slot_limit = slots > 0 && slots <= (int32_t)PHONEUI_APPS ? (unsigned)slots : PHONEUI_APPS;

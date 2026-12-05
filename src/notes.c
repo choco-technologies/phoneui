@@ -9,6 +9,7 @@ typedef struct
     bool     stamped;                       /* its time was set (it was shown once) */
     uint32_t order;                         /* the bigger the newer */
     uint32_t channel;
+    dmnotify_privacy_t privacy;
     char     source[PHONEUI_NOTE_SOURCE];
     char     title[PHONEUI_TEXT];
     char     text[PHONEUI_TEXT];
@@ -74,7 +75,7 @@ static note_t* place(void)
     return oldest;
 }
 
-void phoneui_notes_put(const char* source, uint32_t channel, const char* brief, const char* message)
+void phoneui_notes_put(const char* source, uint32_t channel, const char* brief, const char* message, dmnotify_privacy_t privacy)
 {
     if (g_lock == NULL || source == NULL || brief == NULL)
         return;
@@ -88,6 +89,7 @@ void phoneui_notes_put(const char* source, uint32_t channel, const char* brief, 
     note->stamped = false;
     note->order = ++g_order;
     note->channel = channel;
+    note->privacy = privacy;
     memcpy(note->source, name, sizeof(name));
     copy_text(note->title, sizeof(note->title), brief);
     copy_text(note->text, sizeof(note->text), message);
@@ -123,7 +125,12 @@ void phoneui_notes_clear(void)
 
 uint32_t phoneui_notes_serial(void)
 {
-    return g_serial;
+    if (g_lock == NULL)
+        return 0;
+    dmosi_mutex_lock(g_lock);
+    uint32_t serial = g_serial;
+    dmosi_mutex_unlock(g_lock);
+    return serial;
 }
 
 size_t phoneui_notes_count(void)
@@ -139,13 +146,18 @@ size_t phoneui_notes_count(void)
 }
 
 /* The newest notification that is older than `before` (the order of the previous row; 0: the newest of all) */
-static note_t* next_newest(uint32_t before)
+static bool note_visible(const note_t* note, bool locked)
+{
+    return note->used && (!locked || note->privacy != dmnotify_privacy_full_private);
+}
+
+static note_t* next_newest(uint32_t before, bool locked)
 {
     note_t* best = NULL;
     for (unsigned i = 0; i < PHONEUI_NOTES; i++)
     {
         note_t* note = &g_notes[i];
-        if (note->used && (before == 0u || note->order < before) && (best == NULL || note->order > best->order))
+        if (note_visible(note, locked) && (before == 0u || note->order < before) && (best == NULL || note->order > best->order))
             best = note;
     }
     return best;
@@ -162,15 +174,19 @@ int32_t phoneui_notes_kind(const char* source)
     return phoneui_kind_chat;
 }
 
-void phoneui_notes_rows(phoneui_row_t rows[PHONEUI_NOTIFICATIONS], const char* clock)
+size_t phoneui_notes_rows(phoneui_row_t rows[PHONEUI_NOTIFICATIONS], const char* clock, bool locked)
 {
     memset(rows, 0, PHONEUI_NOTIFICATIONS * sizeof(rows[0]));
     if (g_lock == NULL)
-        return;
+        return 0;
+    size_t count = 0;
     dmosi_mutex_lock(g_lock);
     for (unsigned i = 0; i < PHONEUI_NOTES; i++)
     {
-        if (g_notes[i].used && !g_notes[i].stamped)
+        if (!note_visible(&g_notes[i], locked))
+            continue;
+        count++;
+        if (!g_notes[i].stamped)
         {
             copy_text(g_notes[i].time, sizeof(g_notes[i].time), clock);
             g_notes[i].stamped = true;
@@ -179,16 +195,22 @@ void phoneui_notes_rows(phoneui_row_t rows[PHONEUI_NOTIFICATIONS], const char* c
     uint32_t before = 0;
     for (unsigned row = 0; row < PHONEUI_NOTIFICATIONS; row++)
     {
-        const note_t* note = next_newest(before);
+        const note_t* note = next_newest(before, locked);
         if (note == NULL)
             break;
         before = note->order;
-        rows[row].kind = phoneui_notes_kind(note->source);
-        memcpy(rows[row].title, note->title, sizeof(rows[row].title));
-        memcpy(rows[row].text, note->text, sizeof(rows[row].text));
+        bool show_source = !locked || (note->privacy & dmnotify_privacy_public_source) != 0;
+        rows[row].kind = show_source ? phoneui_notes_kind(note->source) : phoneui_kind_chat;
+        if (!locked || (note->privacy & dmnotify_privacy_public_brief) != 0)
+            memcpy(rows[row].title, note->title, sizeof(rows[row].title));
+        else if (show_source)
+            copy_text(rows[row].title, sizeof(rows[row].title), note->source);
+        if (!locked || (note->privacy & dmnotify_privacy_public_message) != 0)
+            memcpy(rows[row].text, note->text, sizeof(rows[row].text));
         memcpy(rows[row].time, note->time, sizeof(rows[row].time));
     }
     dmosi_mutex_unlock(g_lock);
+    return count;
 }
 
 bool phoneui_notes_source(unsigned row, char* source, size_t size, uint32_t* channel)
@@ -201,7 +223,7 @@ bool phoneui_notes_source(unsigned row, char* source, size_t size, uint32_t* cha
     const note_t* note = NULL;
     for (unsigned i = 0; i <= row; i++)
     {
-        note = next_newest(before);
+        note = next_newest(before, false);
         if (note == NULL)
             break;
         before = note->order;

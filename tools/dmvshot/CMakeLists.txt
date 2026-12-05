@@ -20,6 +20,7 @@ dmod_link_modules(${DMOD_MODULE_NAME}
     dmdrvi@>=2.15
     dmutc
     dmosi
+    dmnotify
     libdmview@>=0.17
 )
 

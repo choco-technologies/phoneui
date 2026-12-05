@@ -77,7 +77,8 @@ The percentage and the charging icon of the status bar, and the line under the q
 - The percentage is the charge the gauge reports; the charging icon is shown while the state is **charging** (not when it is full).
 - The line says what the battery does, and leaves out what the gauge cannot tell (`src/battery_line.c`): `Battery 82%  ·  4 h 10 min left` while
   discharging, `Battery 40%  ·  charging, full in 1 h 20 min`, `Battery 100%  ·  full`, `Battery 60%  ·  not charging`, `No battery`.
-- Without the node (the host: dmvshot, the tests; a board without a gauge) the made-up 82 % stays, as for the rest of the stub.
+- The status bar and quick settings use the same reading. If the read fails, the percentage and charging icon are hidden and quick settings reports that battery status is unavailable.
+- The Elecrow service uses `--external-power` for installations without a battery. It shows a plug in the status bar and external power in quick settings.
 
 Texts are cut to fit the view's fields (48 bytes). A table of the stub keeps its texts inside its arrays: a table of pointers to
 texts needs the relocations of the module, which a small embedded loader does not always do.

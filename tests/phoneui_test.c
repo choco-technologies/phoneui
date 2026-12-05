@@ -11,7 +11,7 @@
 /* Every step makes a backend of its own: the state a step changes is not the next one's */
 static phoneui_backend_t fresh(void)
 {
-    phoneui_backend_t backend = phoneui_backend_new(NULL);
+    phoneui_backend_t backend = phoneui_backend_new(NULL, false);
     DMOD_TEST_EXPECT_NOT_NULL(backend);
     return backend;
 }
@@ -29,7 +29,6 @@ DMOD_TEST_STEP(status_is_complete)
     phoneui_backend_status(backend, &s);
     DMOD_TEST_EXPECT_EQ((int)strlen(s.clock), 5);
     DMOD_TEST_EXPECT_EQ(s.clock[2], ':');
-    DMOD_TEST_EXPECT_TRUE(s.battery >= 0 && s.battery <= 100);
     DMOD_TEST_EXPECT_TRUE(s.signal >= 0 && s.signal <= 4);
     DMOD_TEST_EXPECT_TRUE(s.date[0] != '\0');
     phoneui_backend_free(backend);
@@ -329,23 +328,36 @@ DMOD_TEST_STEP(battery_line_without_a_battery_or_a_number)
     char line[64];
     line_of(DMDRVI_BATTERY_STATE_NOT_PRESENT, 0, 0, 0, DMDRVI_BATTERY_VALID_STATE, line, sizeof(line));
     DMOD_TEST_EXPECT_TRUE(strcmp(line, "No battery") == 0);
-    line_of(DMDRVI_BATTERY_STATE_UNKNOWN, 0, 0, 0, 0, line, sizeof(line));            /* nothing is valid: nothing is shown but the word */
-    DMOD_TEST_EXPECT_TRUE(strcmp(line, "Battery") == 0);
+    line_of(DMDRVI_BATTERY_STATE_UNKNOWN, 0, 0, 0, 0, line, sizeof(line));
+    DMOD_TEST_EXPECT_TRUE(strcmp(line, "Battery status unavailable") == 0);
+    line_of(DMDRVI_BATTERY_STATE_CHARGING, 0, 0, 0, DMDRVI_BATTERY_VALID_STATE, line, sizeof(line));
+    DMOD_TEST_EXPECT_TRUE(strcmp(line, "Charging") == 0);
     line_of(DMDRVI_BATTERY_STATE_UNKNOWN, 55, 0, 0, DMDRVI_BATTERY_VALID_PERCENT, line, sizeof(line));
     DMOD_TEST_EXPECT_TRUE(strcmp(line, "Battery 55%") == 0);
 }
 
-/* No node of a gauge (the host, a board without one): the stub's made-up battery stays */
-DMOD_TEST_STEP(battery_without_a_node_is_the_stub)
+DMOD_TEST_STEP(battery_without_a_node_is_unavailable)
 {
     phoneui_backend_t backend = fresh();
     phoneui_status_t s;
-    phoneui_quick_t q;
     phoneui_backend_status(backend, &s);
-    DMOD_TEST_EXPECT_EQ(s.battery, 82);
+    DMOD_TEST_EXPECT_EQ(s.battery, -1);
     DMOD_TEST_EXPECT_EQ(s.charging, 0);
-    phoneui_backend_quick(backend, &q);
-    DMOD_TEST_EXPECT_TRUE(strncmp(q.battery, "Battery 82%", 11) == 0);
+    DMOD_TEST_EXPECT_EQ(s.external_power, 0);
+    DMOD_TEST_EXPECT_TRUE(strcmp(s.battery_line, "Battery status unavailable") == 0);
+    phoneui_backend_free(backend);
+}
+
+DMOD_TEST_STEP(external_power_without_a_battery)
+{
+    phoneui_backend_t backend = phoneui_backend_new(NULL, true);
+    DMOD_TEST_EXPECT_NOT_NULL(backend);
+    phoneui_status_t s;
+    phoneui_backend_status(backend, &s);
+    DMOD_TEST_EXPECT_EQ(s.battery, -1);
+    DMOD_TEST_EXPECT_EQ(s.charging, 0);
+    DMOD_TEST_EXPECT_EQ(s.external_power, 1);
+    DMOD_TEST_EXPECT_TRUE(strcmp(s.battery_line, "External power") == 0);
     phoneui_backend_free(backend);
 }
 

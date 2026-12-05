@@ -23,7 +23,9 @@ void phoneui_battery_line(const dmdrvi_battery_status_t *battery, char *out, siz
     }
     if ((battery->valid & DMDRVI_BATTERY_VALID_PERCENT) == 0U)
     {
-        Dmod_SnPrintf(out, size, "Battery");
+        const bool charging = (battery->valid & DMDRVI_BATTERY_VALID_STATE) != 0U &&
+                              battery->state == DMDRVI_BATTERY_STATE_CHARGING;
+        Dmod_SnPrintf(out, size, "%s", charging ? "Charging" : "Battery status unavailable");
         return;
     }
     unsigned percent = battery->percent;

@@ -209,7 +209,7 @@ int main(int argc, char* argv[])
         return 2;
     }
     (void)libdmview_attach(s.view, display);
-    phoneui_backend_t backend = phoneui_backend_new(NULL);
+    phoneui_backend_t backend = phoneui_backend_new(NULL, false);
     /* On the phone the notifications come from the node of dmnotify; here a few are made up, for the home screen to show its rows */
     if (phoneui_notes_init())
     {

@@ -37,6 +37,8 @@ Texts are at most 48 bytes (a property holds 64).
 | `a<i>.name` | text | its label: the module's name |
 | `a<i>.icon` | text | its icon: the path of the icon without `.dmvi` (`/eviews/icons/hello`). The view draws that file, as it is (48 x 48): an image the application chooses (dmvs_html `data-dmod-src`) |
 | `goto` | int | the application moves the view to a page: the value modulo 16 is the page, the rest counts (so that the same page can be asked for again) |
+| `splash.on` | 0/1 | launcher fallback on the app page, cleared by dmview during the first application frame |
+| `splash.name`, `splash.icon` | text | app name and launcher icon path for the fallback |
 | `app.x`, `app.y`, `app.w`, `app.h` | int | the area of page 6 (an application) in the view's coordinates: the rent of the screen an application gets. The view declares it (the default of the property); the application reads it when it launches one (without, the e-paper's 0,19,240x275) |
 | `apps.slots` | int | number of app cells in this view (default 24) |
 | `search.keyboard` | 0/1 | the app drawer can shorten its scrollable results area while an on-screen keyboard is visible |

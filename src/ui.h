@@ -31,6 +31,9 @@ void ui_show_all(ui_t ui);
 void ui_show_status(ui_t ui);
 /** The notifications of the home screen, when they changed since they were shown */
 void ui_show_notifications(ui_t ui);
+/** Collect the asynchronous launch and check its first-frame deadline. */
+void ui_update_app(ui_t ui);
+bool ui_app_starting(ui_t ui);
 /** Advance the lifecycle of the on-screen keyboard. */
 void ui_update_keyboard(ui_t ui);
 /** What the view asked for */

@@ -89,7 +89,7 @@ dmod_link_modules(${DMOD_MODULE_NAME}
     dmutc
     dmosi
     dmnotify
-    libdmview@>=0.20
+    libdmview@>=0.26
     libsystemd
 )
 

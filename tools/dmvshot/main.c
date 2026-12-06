@@ -122,6 +122,9 @@ static void settle(shot_t* s, uint32_t ms)
     {
         s->now += STEP_MS;
         run_events(s);
+        if (ui_app_starting(s->ui))
+            dmosi_thread_sleep(1);              /* The loader uses a real worker thread. */
+        ui_update_app(s->ui);
         frame(s);
     }
 }

@@ -29,6 +29,7 @@
 #define DISPLAY_WAIT_MS     10000u
 #define VIEW_WAIT_MS        10000u
 #define WAIT_MS             100u
+#define LAUNCH_POLL_MS       50u
 #define EVENT_WAIT_MS       500u            /* The clock and the state of the phone are looked at this often */
 static bool wait_for(const char* path, dmosi_semaphore_t wakeup, uint32_t timeout_ms)
 {
@@ -117,11 +118,13 @@ int main(int argc, char* argv[])
     while (!libsystemd_stop_requested())
     {
         libdmview_event_t ev;
-        int got = libdmview_wait_event(claim, &ev, (int32_t)EVENT_WAIT_MS);
+        const int32_t wait = ui_app_starting(ui) ? LAUNCH_POLL_MS : EVENT_WAIT_MS;
+        int got = libdmview_wait_event(claim, &ev, wait);
         if (got == -ENOENT)
             break;                                              /* the claim is gone - the display with it */
         if (got == 0)
             ui_handle(ui, &ev);
+        ui_update_app(ui);
         ui_update_keyboard(ui);
         ui_show_status(ui);                                     /* the clock moves */
         (void)phoneui_notify_open();                            /* (the node of the notifications can come after the display) */

@@ -48,6 +48,18 @@ The application claims that name like a display and draws into it; it has the ke
 being gone (`-ENOENT`): an application written for this ends when `libdmview_wait_event()` says so. When it ends by itself, the user is back at
 the grid. A module that does not start says so in a line at the bottom.
 
+### Application startup
+
+An application may install a `splash.dmv` next to its application view, at `views/<module>/splash.dmv`.
+PhoneUI looks on the volume containing the executable and falls back to the volume containing the icon.
+Each screen-specific view bundle can supply its own splash with the same filename. The view is rendered in the application rectangle and can use
+`$view.w` and `$view.h` to fit it. A solid fill and built-in font keep it small.
+
+PhoneUI starts the module in a worker while the display owner remains responsive. If the startup view is
+missing or unreadable, PhoneUI shows the app icon and name. The display service replaces the splash
+during the child's first frame. Back releases the rent during startup. The launcher shows an error when
+startup fails or takes more than 30 seconds.
+
 ## The Wi-Fi (real)
 
 The first tile of the quick settings is the Wi-Fi switch of the phone, and the Wi-Fi icon of the status bar is the connection. Both are the node

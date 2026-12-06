@@ -193,7 +193,13 @@
   </div>
 </div>
 <div id="toast" class="hidden"><span id="toast-text">Toast</span></div>
-<div class="page" id="apphost"></div>
+<div class="page" id="apphost">
+  <div class="abs hidden" id="launch-card" style="left:0;top:58px;width:240px;height:138px;text-align:center">
+    <img class="abs" id="launch-icon" style="left:96px;top:12px;width:48px;height:48px;object-fit:none" src="appicon.png" data-dmod-src="splash.icon">
+    <div class="abs t13 b" id="launch-title" style="left:0;top:82px;width:240px">Application</div>
+    <div class="abs t10" style="left:0;top:106px;width:240px">Starting…</div>
+  </div>
+</div>
 <div id="nav"><div class="nb" id="nav-back"><i class="ph-bold ph-caret-left "></i></div><div class="nb" id="nav-home"><i class="ph-bold ph-circle "></i></div><div class="nb" id="nav-apps"><i class="ph-bold ph-list "></i></div></div>
 </div>
 <script src="../../assets/dmod.js"></script>
@@ -372,7 +378,6 @@ function dock(i) {
 function launch(i) {
     if (dmod.get('a' + i + '.on') > 0) {
         dmod.emit('launch', i);
-        go(6);
     }
 }
 /* the applications the application lists: a cell, its name and its icon (an image the application names: the icons directory + its name) */
@@ -390,6 +395,13 @@ dmod.prop('app.x', 0); dmod.prop('app.y', 19); dmod.prop('app.w', 240); dmod.pro
 dmod.prop('apps.slots', 24);
 dmod.prop('goto', 0);
 dmod.onchange('goto', () => go(dmod.get('goto') % 16));
+dmod.prop('splash.on', 0);
+dmod.prop('splash.name', 'Application');
+dmod.prop('splash.icon', 'appicon');
+const launchCard = document.getElementById('launch-card');
+const launchTitle = document.getElementById('launch-title');
+dmod.onchange('splash.on', () => shown(launchCard, dmod.get('splash.on') > 0));
+dmod.onchange('splash.name', () => launchTitle.innerText = dmod.get('splash.name'));
 const pager = document.getElementById('pager');
 const dot0 = document.getElementById('dot0-f'), dot1 = document.getElementById('dot1-f');
 let apage = 0;

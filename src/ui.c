@@ -28,6 +28,8 @@ typedef struct
 } cache_t;
 
 #define TYPED_MAX       36U                         /* Bytes of the text of the search bar */
+#define DOCK_SLOTS      4U
+#define SHORTCUTS_FILE  "/ext/phoneui-shortcuts"
 
 /* The pages of the view (docs/contract.md, `page`) */
 #define PAGE_HOME       0
@@ -70,6 +72,11 @@ typedef struct app_job
     char*               argv[6];
 } app_job_t;
 
+typedef struct
+{
+    char app[DOCK_SLOTS][PHONEUI_TEXT];
+} shortcuts_t;
+
 struct ui
 {
     cache_t             cache;
@@ -88,6 +95,11 @@ struct ui
     unsigned            app_slots[PHONEUI_APPS];
     unsigned            app_slot_count;
     unsigned            app_slot_limit;
+    bool                shortcuts_view;
+    bool                shortcut_picker_view;
+    unsigned            shortcut_picker_slot; /* One-based dock position, 0 when browsing apps */
+    shortcuts_t         shortcuts;
+    char                pending_shortcut[PHONEUI_TEXT];
     int                 page;                   /* The page of the view */
     uint32_t            rent;                   /* The rent of the application that runs, 0: none */
     bool                overlay;                /* The shade or the lock screen is over the page: the rent is put aside */
@@ -342,10 +354,95 @@ static void show_apps(ui_t ui)
     }
 }
 
+static int app_index(ui_t ui, const char* name)
+{
+    for (unsigned i = 0; i < ui->app_count; i++)
+    {
+        if (strcmp(ui->apps[i].name, name) == 0)
+            return (int)i;
+    }
+    return -1;
+}
+
+static const char* shortcuts_path(void)
+{
+    const char* path = Dmod_GetEnv("PHONEUI_SHORTCUTS");
+    return path != NULL && path[0] != '\0' ? path : SHORTCUTS_FILE;
+}
+
+static void load_shortcuts(shortcuts_t* shortcuts)
+{
+    void* file = Dmod_FileOpen(shortcuts_path(), "rb");
+    if (file == NULL)
+        return;
+
+    shortcuts_t stored;
+    char extra;
+    bool valid = Dmod_FileRead(&stored, sizeof(stored), 1, file) == 1 &&
+                 Dmod_FileRead(&extra, 1, 1, file) == 0;
+    Dmod_FileClose(file);
+    if (!valid)
+        return;
+    for (unsigned i = 0; i < DOCK_SLOTS; i++)
+        stored.app[i][PHONEUI_TEXT - 1U] = '\0';
+    *shortcuts = stored;
+}
+
+static bool save_shortcuts(const shortcuts_t* shortcuts)
+{
+    const char* path = shortcuts_path();
+    char temp[256];
+    const int length = Dmod_SnPrintf(temp, sizeof(temp), "%s.tmp", path);
+    if (length < 0 || (size_t)length >= sizeof(temp))
+        return false;
+    void* file = Dmod_FileOpen(temp, "wb");
+    if (file == NULL)
+        return false;
+
+    const bool written = Dmod_FileWrite(shortcuts, sizeof(*shortcuts), 1, file) == 1;
+    Dmod_FileClose(file);
+    if (written && Dmod_Rename(temp, path) == 0)
+        return true;
+    (void)Dmod_FileRemove(temp);
+    return false;
+}
+
+static void show_shortcuts(ui_t ui)
+{
+    if (!ui->shortcuts_view)
+        return;
+    for (unsigned slot = 0; slot < DOCK_SLOTS; slot++)
+    {
+        const char* name = ui->shortcuts.app[slot];
+        const int index = app_index(ui, name);
+        set_indexed_text(&ui->cache, "d", slot, "name", name);
+        set_indexed_text(&ui->cache, "d", slot, "icon", index >= 0 ? ui->apps[index].icon : "appicon");
+        set_indexed_int(&ui->cache, "d", slot, "on", name[0] != '\0');
+    }
+}
+
+static void close_shortcut_menu(ui_t ui)
+{
+    if (ui->pending_shortcut[0] == '\0')
+        return;
+    ui->pending_shortcut[0] = '\0';
+    set_int(&ui->cache, "dock.menu", 0);
+}
+
+static void set_shortcut_picker(ui_t ui, unsigned slot)
+{
+    if (ui->shortcut_picker_slot == slot)
+        return;
+    ui->shortcut_picker_slot = slot;
+    if (ui->shortcut_picker_view)
+        set_int(&ui->cache, "dock.pick", (int32_t)slot);
+}
+
 static void refresh_apps(ui_t ui)
 {
     ui->app_count = (unsigned)phoneui_backend_apps(ui->backend, ui->apps);
     show_apps(ui);
+    show_shortcuts(ui);
 }
 
 void ui_show_all(ui_t ui)
@@ -820,22 +917,56 @@ static void app_launch(ui_t ui, int index, bool with_open, uint32_t open, char* 
 static bool launch_by_name(ui_t ui, const char* name, bool with_open, uint32_t open)
 {
     refresh_apps(ui);
-    for (unsigned i = 0; i < ui->app_count; i++)
-    {
-        if (strcmp(ui->apps[i].name, name) != 0)
-            continue;
-        char message[VALUE_MAX_LEN] = "";
-        app_launch(ui, (int)i, with_open, open, message, sizeof(message));
-        if (message[0] != '\0')
-            toast(ui, message);
-        return true;
-    }
-    return false;
+    const int index = app_index(ui, name);
+    if (index < 0)
+        return false;
+    char message[VALUE_MAX_LEN] = "";
+    app_launch(ui, index, with_open, open, message, sizeof(message));
+    if (message[0] != '\0')
+        toast(ui, message);
+    return true;
 }
 
 bool ui_launch(ui_t ui, const char* name)
 {
     return launch_by_name(ui, name, false, 0);
+}
+
+static void open_shortcut_menu(ui_t ui, int slot)
+{
+    if (!ui->shortcuts_view || ui->page != PAGE_APPS || ui->overlay ||
+        ui->shortcut_picker_slot != 0 || ui->pending_shortcut[0] != '\0' ||
+        slot < 0 || (unsigned)slot >= ui->app_slot_count)
+        return;
+
+    const char* name = ui->apps[ui->app_slots[slot]].name;
+    Dmod_SnPrintf(ui->pending_shortcut, sizeof(ui->pending_shortcut), "%s", name);
+    ui->typing = false;
+    kbd_close(ui);
+    show_typed(ui);
+    set_text(&ui->cache, "dock.app", ui->pending_shortcut);
+    set_int(&ui->cache, "dock.menu", 1);
+}
+
+static bool assign_shortcut(ui_t ui, unsigned slot, const char* app)
+{
+    shortcuts_t updated = ui->shortcuts;
+    for (unsigned i = 0; i < DOCK_SLOTS; i++)
+    {
+        if (strcmp(updated.app[i], app) == 0)
+            memset(updated.app[i], 0, sizeof(updated.app[i]));
+    }
+    memset(updated.app[slot], 0, sizeof(updated.app[slot]));
+    Dmod_SnPrintf(updated.app[slot], sizeof(updated.app[slot]), "%s", app);
+    if (memcmp(&updated, &ui->shortcuts, sizeof(updated)) != 0 && !save_shortcuts(&updated))
+    {
+        toast(ui, "Nie udało się zapisać skrótu");
+        return false;
+    }
+    ui->shortcuts = updated;
+    show_shortcuts(ui);
+    toast(ui, "Przypięto do pulpitu");
+    return true;
 }
 
 void ui_handle(ui_t ui, const libdmview_event_t* ev)
@@ -846,6 +977,9 @@ void ui_handle(ui_t ui, const libdmview_event_t* ev)
 
     if (strcmp(name, "page") == 0)
     {
+        close_shortcut_menu(ui);
+        if (value != PAGE_APPS)
+            set_shortcut_picker(ui, 0);
         if (value != PAGE_APP)
             app_close(ui);
         ui->page = value;
@@ -860,13 +994,37 @@ void ui_handle(ui_t ui, const libdmview_event_t* ev)
         ui->overlay = value != 0;
         rent_update_visible(ui);
         if (ui->overlay)
+        {
+            close_shortcut_menu(ui);
             show_quick(ui);
+        }
     }
+    else if (strcmp(name, "dock.context") == 0)
+        open_shortcut_menu(ui, value);
+    else if (strcmp(name, "dock.pin") == 0)
+    {
+        if (ui->pending_shortcut[0] != '\0' && value >= 0 && (unsigned)value < DOCK_SLOTS &&
+            assign_shortcut(ui, (unsigned)value, ui->pending_shortcut))
+            close_shortcut_menu(ui);
+    }
+    else if (strcmp(name, "dock.cancel") == 0)
+        close_shortcut_menu(ui);
     else if (strcmp(name, "launch") == 0)
     {
-        DMOD_LOG_INFO("phoneui: launch %d\n", value);
+        /* The touch that opened the menu can still send a click when lifted. */
+        if (ui->page != PAGE_APPS || ui->overlay || ui->pending_shortcut[0] != '\0')
+            return;
         const int index = value >= 0 && (unsigned)value < ui->app_slot_count ? (int)ui->app_slots[value] : -1;
-        app_launch(ui, index, false, 0, message, sizeof(message));
+        if (ui->shortcut_picker_slot != 0)
+        {
+            if (index >= 0 && assign_shortcut(ui, ui->shortcut_picker_slot - 1U, ui->apps[index].name))
+                goto_page(ui, PAGE_HOME);
+        }
+        else
+        {
+            DMOD_LOG_INFO("phoneui: launch %d\n", value);
+            app_launch(ui, index, false, 0, message, sizeof(message));
+        }
     }
     else if (strcmp(name, "rent.closed") == 0)
     {
@@ -914,8 +1072,18 @@ void ui_handle(ui_t ui, const libdmview_event_t* ev)
     }
     else if (strcmp(name, "dock") == 0)
     {
-        static const char* const DOCK[] = { "phone", "chat", "mesh", "maps" };
-        phoneui_backend_request(ui->backend, (value >= 0 && value < 4) ? DOCK[value] : "dock", message, sizeof(message));
+        if (ui->shortcuts_view && ui->page == PAGE_HOME && !ui->overlay &&
+            value >= 0 && (unsigned)value < DOCK_SLOTS)
+        {
+            const char* app = ui->shortcuts.app[value];
+            if (app[0] == '\0')
+            {
+                set_shortcut_picker(ui, (unsigned)value + 1U);
+                goto_page(ui, PAGE_APPS);
+            }
+            else if (!launch_by_name(ui, app, false, 0))
+                toast(ui, "Aplikacja jest niedostępna");
+        }
     }
     else if (strcmp(name, "inbox.tab") == 0)
     {
@@ -959,6 +1127,12 @@ void ui_handle(ui_t ui, const libdmview_event_t* ev)
     }
     else if (strcmp(name, "apps.filter") == 0 || strcmp(name, "mods") == 0)
         ;                                                       /* nothing to do yet */
+    else if (ui->pending_shortcut[0] != '\0' &&
+             (strcmp(name, "key") == 0 || strcmp(name, "char") == 0 || strcmp(name, "search") == 0))
+    {
+        if (strcmp(name, "key") == 0 && value == (int)KEY_ESCAPE)
+            close_shortcut_menu(ui);
+    }
     else if (strcmp(name, "search") == 0)
     {
         if (!ui->overlay && (ui->page == PAGE_HOME || ui->page == PAGE_APPS))
@@ -982,6 +1156,8 @@ void ui_handle(ui_t ui, const libdmview_event_t* ev)
     {
         if (!ui->overlay && (ui->typing || (ui->page == PAGE_APPS && ui->typed[0] != '\0')))
             type_key(ui, value, message, sizeof(message));
+        else if (value == (int)KEY_ESCAPE && ui->shortcut_picker_slot != 0)
+            goto_page(ui, PAGE_HOME);
         else if (value == (int)KEY_ESCAPE && ui->page == PAGE_APP)
         {
             app_close(ui);                                          /* Escape leaves the application */
@@ -1007,6 +1183,10 @@ ui_t ui_new(uint32_t claim, phoneui_backend_t backend, const ui_keyboard_t* keyb
     int32_t count;
     ui->notification_panel = libdmview_prop_get_int(claim, "n.count", &count) == 0;
     ui->startup_view = libdmview_prop_get_int(claim, "splash.on", &count) == 0;
+    ui->shortcuts_view = libdmview_prop_get_int(claim, "dock.menu", &count) == 0;
+    ui->shortcut_picker_view = libdmview_prop_get_int(claim, "dock.pick", &count) == 0;
+    if (ui->shortcuts_view)
+        load_shortcuts(&ui->shortcuts);
     int32_t slots = 0;
     (void)libdmview_prop_get_int(claim, "apps.slots", &slots);
     ui->app_slot_limit = slots > 0 && slots <= (int32_t)PHONEUI_APPS ? (unsigned)slots : PHONEUI_APPS;

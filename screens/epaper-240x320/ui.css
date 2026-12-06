@@ -66,6 +66,7 @@ body { font-size: 12px; line-height: 1.2; }
 
 /* home */
 #home .big { left: 10px; top: 2px; font-size: 46px; font-weight: 700; line-height: 1; letter-spacing: -1px; }
+#home-inbox { position: absolute; right: 12px; top: 10px; width: 52px; height: 28px; border: 2px solid #000; border-radius: 8px; background: #fff; color: #000; font: inherit; }
 #home .nrow { position: absolute; left: 0; width: 240px; height: 37px; }
 #home .nrow .ico { position: absolute; left: 10px; top: 6px; font-size: 22px; }
 #home .nrow .who { left: 42px; top: 2px; width: 150px; font-weight: 700; }
@@ -115,8 +116,9 @@ body { font-size: 12px; line-height: 1.2; }
 .srow .sub { left: 54px; top: 21px; width: 124px; font-size: 9px; }
 
 /* toast */
-#toast { position: absolute; left: 20px; top: 262px; width: 200px; height: 26px; background: #000; color: #fff; border-radius: 13px; z-index: 10;
+#toast { position: absolute; left: 20px; top: 190px; width: 200px; height: 26px; background: #000; color: #fff; border-radius: 13px; z-index: 10;
          font-size: 11px; font-weight: 700; text-align: center; line-height: 26px; }
+#toast-text { display: block; width: 100%; white-space: nowrap; overflow: hidden; }
 
 /*
  * Pressed: an e-paper has no hover and shows a touch only when it is redrawn - a pressed button is inverted. Rows and tiles turn black.
@@ -135,3 +137,14 @@ body { font-size: 12px; line-height: 1.2; }
 .tab:active .tl, .chip:active .ct { color: #fff; }
 .chip:active .fill { background: #fff; }
 .chip:active .ct.white { color: #000; }
+
+/* The four home shortcuts and the slot picker. */
+.dock-plus { position: absolute; inset: 0; text-align: center; line-height: 34px; font-size: 22px; }
+.dock-img { position: absolute; left: 0; top: 0; width: 32px; height: 32px; object-fit: none; }
+.pin-menu { position: absolute; inset: 0; z-index: 20; }
+.pin-scrim { position: absolute; inset: 0; background: #0005; }
+.pin-card { position: absolute; left: 19px; top: 53px; width: 202px; height: 216px; background: #fff; border: 2px solid #000; border-radius: 12px; }
+.pin-app { position: absolute; left: 12px; top: 30px; width: 176px; height: 17px; overflow: hidden; font-size: 12px; }
+.pin-title { position: absolute; left: 12px; top: 10px; font-size: 15px; font-weight: bold; }
+.pin-row { position: absolute; left: 10px; width: 178px; height: 27px; padding: 0 7px; color: #000; background: #fff; border: 1px solid #000; border-radius: 4px; text-align: left; }
+.pin-cancel { position: absolute; right: 10px; bottom: 8px; width: 61px; height: 25px; color: #fff; background: #000; border-radius: 4px; }

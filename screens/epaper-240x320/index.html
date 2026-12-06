@@ -18,6 +18,7 @@
 </div>
 <div class="page active" id="home">
   <div class="abs big" id="home-clock">09:41</div>
+  <button id="home-inbox">Inbox</button>
   <div class="abs t12 b" style="left:12px;top:53px;width:200px" id="home-date">Saturday, 7 November</div>
   <div class="abs t10" style="left:12px;top:69px;width:200px" id="home-line">3 mesh nodes  ·  GPS fix</div>
   <div class="rule2" style="left:10px;top:86px;width:220px"></div>
@@ -36,14 +37,15 @@
     <div class="who" id="n2-title">Missed call</div><div class="txt" id="n2-text">Tomek</div><div class="tm" id="n2-time">08:30</div><div class="pill hidden" id="n2-badge" style="right:10px;top:18px">0</div>
   </div>
   <div id="search"><i class="ph-bold ph-magnifying-glass "></i><span class="hint" id="search-hint">Type to search or run</span><span class="typed hidden" id="search-text"> !"#$%&amp;'()*+,-./0123456789:;&lt;=&gt;?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]_abcdefghijklmnopqrstuvwxyz{|}~·…✓ĄĆĘŁŃÓŚŹŻąćęłńóśźż</span></div>
-  <div class="tile small dock" id="dock0" style="left:14px;top:234px"><i class="ph-bold ph-phone "></i></div>
-  <div class="tile small dock" id="dock1" style="left:58px;top:234px"><i class="ph-bold ph-chat-circle-text "></i></div>
-  <div class="tile small dock" id="dock2" style="left:102px;top:234px"><i class="ph-bold ph-graph "></i></div>
-  <div class="tile small dock" id="dock3" style="left:146px;top:234px"><i class="ph-bold ph-map-pin "></i></div>
+  <div class="tile small dock" id="dock0" style="left:14px;top:234px"><span class="dock-plus" id="dock-add0">+</span><img class="dock-img hidden" id="dock-icon0" src="appicon.png" data-dmod-src="d0.icon"></div>
+  <div class="tile small dock" id="dock1" style="left:58px;top:234px"><span class="dock-plus" id="dock-add1">+</span><img class="dock-img hidden" id="dock-icon1" src="appicon.png" data-dmod-src="d1.icon"></div>
+  <div class="tile small dock" id="dock2" style="left:102px;top:234px"><span class="dock-plus" id="dock-add2">+</span><img class="dock-img hidden" id="dock-icon2" src="appicon.png" data-dmod-src="d2.icon"></div>
+  <div class="tile small dock" id="dock3" style="left:146px;top:234px"><span class="dock-plus" id="dock-add3">+</span><img class="dock-img hidden" id="dock-icon3" src="appicon.png" data-dmod-src="d3.icon"></div>
   <div class="tile small dock" id="dock4" style="left:190px;top:234px"><i class="ph-bold ph-squares-four "></i></div>
 </div>
 <div class="page" id="apps">
   <div class="abs" id="apps-search" style="left:10px;top:5px;width:220px;height:22px;border:2px solid #000;border-radius:11px"><i class="ph-bold ph-magnifying-glass abs" style="left:8px;top:3px;font-size:14px"></i><span id="apps-search-hint" class="abs t12" style="left:30px;top:2px">Search apps</span><span id="apps-search-text" class="abs t12 hidden" style="left:30px;top:2px"></span></div>
+  <div class="abs t10 hidden" id="shortcut-hint" style="left:14px;top:27px;width:210px;height:13px">Choose an app to pin</div>
   <div id="pager"><div id="pgs"><div class="appspage" id="ap0">
     <div class="app hidden" id="app0" style="left:0px;top:0px"><img class="aimg" id="aimg0" src="appicon.png" data-dmod-src="a0.icon"><div class="lbl" id="albl0">Application</div></div>
     <div class="app hidden" id="app1" style="left:60px;top:0px"><img class="aimg" id="aimg1" src="appicon.png" data-dmod-src="a1.icon"><div class="lbl" id="albl1">Application</div></div>
@@ -198,6 +200,18 @@
     <img class="abs" id="launch-icon" style="left:96px;top:12px;width:48px;height:48px;object-fit:none" src="appicon.png" data-dmod-src="splash.icon">
     <div class="abs t13 b" id="launch-title" style="left:0;top:82px;width:240px">Application</div>
     <div class="abs t10" style="left:0;top:106px;width:240px">Starting…</div>
+  </div>
+</div>
+<div class="pin-menu hidden" id="pin-menu" role="dialog" aria-labelledby="pin-title">
+  <div class="pin-scrim" id="pin-scrim"></div>
+  <div class="pin-card">
+    <div class="pin-title" id="pin-title">Pin to home</div>
+    <div class="pin-app" id="pin-app">Application</div>
+    <button class="pin-row" id="pin-slot0" style="top:51px">1 · Empty slot</button>
+    <button class="pin-row" id="pin-slot1" style="top:82px">2 · Empty slot</button>
+    <button class="pin-row" id="pin-slot2" style="top:113px">3 · Empty slot</button>
+    <button class="pin-row" id="pin-slot3" style="top:144px">4 · Empty slot</button>
+    <button class="pin-cancel" id="pin-cancel">Cancel</button>
   </div>
 </div>
 <div id="nav"><div class="nb" id="nav-back"><i class="ph-bold ph-caret-left "></i></div><div class="nb" id="nav-home"><i class="ph-bold ph-circle "></i></div><div class="nb" id="nav-apps"><i class="ph-bold ph-list "></i></div></div>
@@ -369,14 +383,11 @@ for (let i = 0; i < 3; i++) {
     });
 }
 function openRow(i) { dmod.emit('notification', i); }
-function dock(i) {
-    if (i === 1) { go(2); } else if (i === 4) { go(1); } else { dmod.emit('dock', i); }
-}
 
 /* ---- apps ----------------------------------------------------------------------------------------------------------------------- */
 /* an application of the grid: the application starts it in a rent of the screen (page 6 is where it is) */
 function launch(i) {
-    if (dmod.get('a' + i + '.on') > 0) {
+    if (dmod.get('a' + i + '.on') > 0 && dmod.get('dock.menu') === 0) {
         dmod.emit('launch', i);
     }
 }
@@ -395,6 +406,45 @@ dmod.prop('app.x', 0); dmod.prop('app.y', 19); dmod.prop('app.w', 240); dmod.pro
 dmod.prop('apps.slots', 24);
 dmod.prop('goto', 0);
 dmod.onchange('goto', () => go(dmod.get('goto') % 16));
+
+dmod.prop('dock.pick',0);
+const shortcutHint = document.getElementById('shortcut-hint');
+dmod.onchange('dock.pick',()=>shown(shortcutHint,dmod.get('dock.pick')>0));
+dmod.prop('dock.menu',0);
+dmod.prop('dock.app','Application');
+const pinMenu=document.getElementById('pin-menu');
+dmod.onchange('dock.app',()=>document.getElementById('pin-app').innerText=dmod.get('dock.app'));
+dmod.onchange('dock.menu',()=>{
+    if(dmod.get('dock.menu')>0)pinMenu.classList.remove('hidden');
+    else pinMenu.classList.add('hidden');
+});
+document.getElementById('pin-scrim').onclick=()=>dmod.emit('dock.cancel',0);
+document.getElementById('pin-cancel').onclick=()=>dmod.emit('dock.cancel',0);
+for(let i=0;i<4;i++){
+    const dock=document.getElementById('dock'+i), icon=document.getElementById('dock-icon'+i), add=document.getElementById('dock-add'+i);
+    const option=document.getElementById('pin-slot'+i);
+    const on='d'+i+'.on', name='d'+i+'.name';
+    dmod.prop(on,0);
+    dmod.prop(name,'');
+    dmod.prop('d'+i+'.icon','appicon');
+    dock.onclick=()=>dmod.emit('dock',i);
+    option.onclick=()=>dmod.emit('dock.pin',i);
+    function showShortcut(){
+        const assigned=dmod.get(on)>0;
+        if(assigned){
+            icon.classList.remove('hidden');
+            add.classList.add('hidden');
+        }else{
+            icon.classList.add('hidden');
+            add.classList.remove('hidden');
+        }
+        const label=dmod.get(name);
+        option.innerText=(i+1)+' · '+(assigned?'Replace '+label:'Empty slot');
+    }
+    dmod.onchange(on,showShortcut);
+    dmod.onchange(name,showShortcut);
+}
+
 dmod.prop('splash.on', 0);
 dmod.prop('splash.name', 'Application');
 dmod.prop('splash.icon', 'appicon');
@@ -539,12 +589,20 @@ for (let i = 0; i < 3; i++) {
     document.getElementById('sc' + i).onclick = () => storeTab(i);
 }
 for (let i = 0; i < 5; i++) {
-    document.getElementById('dock' + i).onclick = () => dock(i);
     document.getElementById('m' + i).onclick = () => openThread(i);
 }
 for (let i = 0; i < 4; i++) document.getElementById('it' + i).onclick = () => inboxTab(i);
 for (let i = 0; i < 2; i++) document.getElementById('dot' + i).onclick = () => appsPage(i);
-for (let i = 0; i < 24; i++) document.getElementById('app' + i).onclick = () => launch(i);
+document.getElementById('dock4').onclick = () => go(1);
+document.getElementById('home-inbox').onclick = () => go(2);
+for (let i = 0; i < 24; i++) {
+    const cell = document.getElementById('app' + i);
+    cell.onclick = () => launch(i);
+    cell.oncontextmenu = () => {
+        if (dmod.get('a' + i + '.on') > 0) dmod.emit('dock.context', i);
+        return false;
+    };
+}
 for (let i = 0; i < 9; i++) document.getElementById('qt' + i).onclick = () => dmod.emit('quick', i);
 for (let i = 0; i < 10; i++) document.getElementById('lv' + i).onclick = () => dmod.emit('level', i + 1);
 </script>

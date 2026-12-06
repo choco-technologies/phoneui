@@ -21,7 +21,7 @@ dmod_link_modules(${DMOD_MODULE_NAME}
     dmutc
     dmosi
     dmnotify
-    libdmview@>=0.26
+    libdmview@>=0.27
 )
 
 # The tour of the pages with the real view and the stub backend (ctest): every touch opens what it should, and every property the application
@@ -40,7 +40,7 @@ if(DMF_GET_EXECUTABLE AND DMOD_LOADER_EXECUTABLE)
         add_test(
             NAME dmvshot_tour_${SCREEN}
             COMMAND ${CMAKE_COMMAND} -E env DMOD_DMF_DIR=${DMOD_DMF_DIR} PHONEUI_ICONS=${CMAKE_CURRENT_SOURCE_DIR}/../../tests/icons
-                bash -c "${DMF_GET_EXECUTABLE} install -d ${DMOD_DMF_DIR}/dmvshot-local.dmd -y && mkdir -p ${CMAKE_BINARY_DIR}/dmvshot-tour/${SCREEN} && ${DMOD_LOADER_EXECUTABLE} ${DMOD_DMF_DIR}/dmvshot.dmf --args ${CMAKE_BINARY_DIR}/views/${SCREEN}/phoneui.dmv ${CMAKE_BINARY_DIR}/dmvshot-tour/${SCREEN} shot:home emit:char:88 click:120,235 expect:search emit:char:72 emit:char:105 emit:char:261 emit:char:35 emit:char:49 emit:char:40 emit:char:63 shot:typed emit:key:42 shot:erased emit:key:41 click:200,307 expect:page:1 wait:600 shot:apps key:5,66 'prop:search.text=B|' prop:a0.name=beta prop:a0.on=1 prop:a1.on=0 key:42 'prop:search.text=|' prop:a0.name=alpha prop:a1.on=1 click:120,35 expect:search key:10,103 key:40 prop:search.text=g prop:a0.name=gamma prop:a1.on=0 click:30,80 wait:600 prop:splash.on=0 shot:apps-launch-failed click:120,307 expect:page:0 wait:3000 click:201,43 expect:page:2 shot:inbox click:120,96 expect:page:3 shot:chat click:40,307 expect:page:2 click:20,9 expect:page:4 click:20,100 expect:quick:0 shot:quick click:120,307 click:120,235 expect:search"
+                bash -c "${DMF_GET_EXECUTABLE} install -d ${DMOD_DMF_DIR}/dmvshot-local.dmd -y && mkdir -p ${CMAKE_BINARY_DIR}/dmvshot-tour/${SCREEN} && ${DMOD_LOADER_EXECUTABLE} ${DMOD_DMF_DIR}/dmvshot.dmf --args ${CMAKE_BINARY_DIR}/views/${SCREEN}/phoneui.dmv ${CMAKE_BINARY_DIR}/dmvshot-tour/${SCREEN} shot:home emit:char:88 click:120,235 expect:search emit:char:72 emit:char:105 emit:char:261 emit:char:35 emit:char:49 emit:char:40 emit:char:63 shot:typed emit:key:42 shot:erased emit:key:41 click:200,307 expect:page:1 wait:600 shot:apps key:5,66 'prop:search.text=B|' prop:a0.name=beta prop:a0.on=1 prop:a1.on=0 key:42 'prop:search.text=|' prop:a0.name=alpha prop:a1.on=1 click:120,35 expect:search key:10,103 key:40 prop:search.text=g prop:a0.name=gamma prop:a1.on=0 click:30,80 wait:600 prop:splash.on=0 shot:apps-launch-failed click:120,307 expect:page:0 wait:3000 click:201,43 expect:page:2 shot:inbox click:120,96 expect:page:3 shot:chat click:40,307 expect:page:2 click:20,9 expect:page:4 click:20,100 expect:quick:0 shot:quick click:160,307 expect:page:8 prop:recents.count=0 shot:empty-recents click:120,307 click:120,235 expect:search"
         )
     endforeach()
 endif()

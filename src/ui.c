@@ -34,6 +34,7 @@ typedef struct
 /* The pages of the view (docs/contract.md, `page`) */
 #define PAGE_HOME       0
 #define PAGE_APPS       1
+#define PAGE_RECENTS    8
 #define PAGE_APP        6                           /* an application, in a rent */
 
 /* Where an application lives when the view does not say (`app.x`, `app.y`, `app.w`, `app.h`): the area of the page between the status bar
@@ -53,6 +54,8 @@ typedef struct
 #define KBD_START_TICKS 5000U
 #define APP_START_MS    30000U
 #define APP_LOAD_STACK  6144U
+#define APP_CLOSE_MS    1500U
+#define APP_SESSIONS    3U
 
 /* Dmod_Spawn keeps argv for the life of the child, including after cancellation. */
 typedef struct app_job
@@ -62,7 +65,14 @@ typedef struct app_job
     dmosi_semaphore_t   finished;
     atomic_bool         cancelled;
     uint32_t            started;
+    uint32_t            shown_since;
+    uint32_t            closed_at;
     uint32_t            rent;
+    bool                opened;
+    bool                presented;
+    bool                shown;
+    bool                closing;
+    bool                text_requested;
     int                 pid;
     int                 argc;
     char                name[PHONEUI_TEXT];
@@ -101,12 +111,14 @@ struct ui
     shortcuts_t         shortcuts;
     char                pending_shortcut[PHONEUI_TEXT];
     int                 page;                   /* The page of the view */
-    uint32_t            rent;                   /* The rent of the application that runs, 0: none */
     bool                overlay;                /* The shade or the lock screen is over the page: the rent is put aside */
     uint32_t            goto_count;             /* Makes every request for a page another value of the property */
     app_job_t*          jobs;
     app_job_t*          app;
-    bool                app_presented;
+    bool                recents_view;
+    phoneui_app_t       pending_app;
+    bool                pending_with_open;
+    uint32_t            pending_channel;
     bool                startup_view;
     ui_keyboard_t       keyboard;
     bool                kbd_requested;
@@ -552,17 +564,49 @@ static void type_key(ui_t ui, int code, char* message, size_t size)
 
 /* ---- An application in a rent ---- */
 
-/* The application is shown when its page is open and nothing is over it: the owner draws the shade and the lock screen, a rent is not
- * a window and has no place below them - the application is put aside (not drawn, no input, no timers) until they are gone */
+static uint32_t app_rent(ui_t ui)
+{
+    return ui->app != NULL ? ui->app->rent : 0;
+}
+
+static bool app_page_visible(ui_t ui)
+{
+    return ui->page == PAGE_APP && !ui->overlay;
+}
+
+static void app_show(app_job_t* job, bool shown)
+{
+    if (job->shown == shown)
+        return;
+
+    if (!shown && job->presented)
+        (void)libdmview_rent_set_focus(job->rent, false);
+    const int ret = libdmview_rent_set_visible(job->rent, shown);
+    if (ret != 0)
+    {
+        DMOD_LOG_WARN("phoneui: cannot change visibility of %s (%d)\n", job->name, ret);
+        return;
+    }
+    job->shown = shown;
+    if (shown)
+    {
+        job->shown_since = dmosi_get_tick_count();
+        if (job->presented)
+            (void)libdmview_rent_set_focus(job->rent, true);
+    }
+}
+
 static void rent_update_visible(ui_t ui)
 {
-    const bool shown = ui->page == PAGE_APP && !ui->overlay;
-    if (ui->rent != 0)
-        (void)libdmview_rent_set_visible(ui->rent, shown);
+    const bool shown = app_page_visible(ui);
     const bool searching = ui->page == PAGE_APPS && !ui->overlay && ui->typing;
     const bool keyboard_visible = ui->kbd_rent != 0 && ui->kbd_ready && (shown || searching);
-    if (ui->kbd_rent != 0)
-        (void)libdmview_rent_set_visible(ui->kbd_rent, keyboard_visible);
+    if (ui->kbd_rent != 0 && !keyboard_visible)
+        (void)libdmview_rent_set_visible(ui->kbd_rent, false);
+    if (ui->app != NULL)
+        app_show(ui->app, shown);
+    if (keyboard_visible)
+        (void)libdmview_rent_set_visible(ui->kbd_rent, true);
     if (ui->keyboard.module != NULL)
         set_int(&ui->cache, "search.keyboard", keyboard_visible && searching);
 }
@@ -584,12 +628,14 @@ static void kbd_close(ui_t ui)
     (void)libdmview_rent_release(ui->kbd_rent);
     ui->kbd_rent = 0;
     ui->kbd_ready = false;
-    if (ui->rent != 0)
+    ui->kbd_started = dmosi_get_tick_count();
+    if (app_rent(ui) != 0)
     {
         const libdmview_rect_t area = app_area(ui);
-        (void)libdmview_rent_set_rect(ui->rent, &area);
+        (void)libdmview_rent_set_rect(app_rent(ui), &area);
     }
-    rent_update_visible(ui);
+    if (ui->keyboard.module != NULL)
+        set_int(&ui->cache, "search.keyboard", 0);
 }
 
 static void kbd_start(ui_t ui)
@@ -606,7 +652,7 @@ static void kbd_start(ui_t ui)
 
     const libdmview_rect_t app = { area.x, area.y, area.w, (uint16_t)(area.h - height) };
     const libdmview_rect_t strip = { area.x, (int16_t)(area.y + app.h), area.w, (uint16_t)height };
-    int ret = ui->rent != 0 ? libdmview_rent_set_rect(ui->rent, &app) : 0;
+    int ret = app_rent(ui) != 0 ? libdmview_rent_set_rect(app_rent(ui), &app) : 0;
     if (ret == 0)
         ret = libdmview_rent_create(ui->cache.claim, &strip, &ui->kbd_rent);
     if (ret == 0)
@@ -638,8 +684,8 @@ static void kbd_start(ui_t ui)
         else
         {
             ui->kbd_requested = false;
-            if (ui->rent != 0)
-                (void)libdmview_rent_set_rect(ui->rent, &area);
+            if (app_rent(ui) != 0)
+                (void)libdmview_rent_set_rect(app_rent(ui), &area);
         }
     }
 }
@@ -649,7 +695,8 @@ void ui_update_keyboard(ui_t ui)
     if (ui->kbd_pid != 0)
     {
         dmosi_process_t process = dmosi_process_find_by_id(ui->kbd_pid);
-        if (process == NULL || dmosi_process_get_state(process) == DMOSI_PROCESS_STATE_TERMINATED)
+        if (process == NULL || dmosi_process_get_state(process) == DMOSI_PROCESS_STATE_TERMINATED ||
+            dmosi_process_get_state(process) == DMOSI_PROCESS_STATE_ZOMBIE)
         {
             ui->kbd_pid = 0;
             if (ui->kbd_rent != 0)
@@ -660,10 +707,12 @@ void ui_update_keyboard(ui_t ui)
             DMOD_LOG_WARN("phoneui: keyboard did not claim its area\n");
             kbd_close(ui);
         }
+        else if (ui->kbd_rent == 0 && dmosi_get_tick_count() - ui->kbd_started >= APP_CLOSE_MS)
+            (void)dmosi_process_kill(process, -ECANCELED);
     }
     /* Keep argv and the rent name intact until the previous process has exited. */
     if (ui->kbd_requested && ui->kbd_pid == 0 && !ui->overlay &&
-        ((ui->page == PAGE_APPS && ui->typing) || (ui->page == PAGE_APP && ui->app_presented)))
+        ((ui->page == PAGE_APPS && ui->typing) || (ui->page == PAGE_APP && ui->app != NULL && ui->app->presented)))
         kbd_start(ui);
 }
 
@@ -676,23 +725,65 @@ static void kbd_open(ui_t ui)
     }
 }
 
-/* The rent is taken back: the application's claim is gone, which is what it ends by */
-static void app_close(ui_t ui)
+/* Keep the process and its claim. The child gets a visibility event and the compositor stops drawing it. */
+static void app_background(ui_t ui)
 {
+    app_job_t* job = ui->app;
+    if (job != NULL)
+        app_show(job, false);
     kbd_close(ui);
-    if (ui->app != NULL)
-    {
-        atomic_store(&ui->app->cancelled, true);
-        ui->app = NULL;
-    }
-    ui->app_presented = false;
+    ui->app = NULL;
     if (ui->startup_view)
         (void)libdmview_prop_set_int(ui->cache.claim, "splash.on", 0);
-    if (ui->rent == 0)
+}
+
+static app_job_t* app_by_rent(ui_t ui, uint32_t rent)
+{
+    for (app_job_t* job = ui->jobs; job != NULL; job = job->next)
+        if (!job->closing && job->rent == rent)
+            return job;
+    return NULL;
+}
+
+static app_job_t* app_by_name(ui_t ui, const char* name)
+{
+    for (app_job_t* job = ui->jobs; job != NULL; job = job->next)
+        if (strcmp(job->name, name) == 0)
+            return job;
+    return NULL;
+}
+
+static void show_recents(ui_t ui)
+{
+    if (!ui->recents_view || ui->page != PAGE_RECENTS)
         return;
-    (void)libdmview_rent_set_focus(ui->rent, false);
-    (void)libdmview_rent_release(ui->rent);
-    ui->rent = 0;
+    unsigned slot = 0;
+    for (const app_job_t* job = ui->jobs; job != NULL && slot < APP_SESSIONS; job = job->next)
+    {
+        if (job->closing)
+            continue;
+        set_indexed_text(&ui->cache, "r", slot, "name", job->name);
+        set_indexed_text(&ui->cache, "r", slot, "icon", job->icon);
+        set_indexed_int(&ui->cache, "r", slot, "id", (int32_t)job->rent);
+        slot++;
+    }
+    set_int(&ui->cache, "recents.count", (int32_t)slot);
+    for (; slot < APP_SESSIONS; slot++)
+        set_indexed_int(&ui->cache, "r", slot, "id", 0);
+}
+
+static void app_close(ui_t ui, app_job_t* job)
+{
+    if (job->closing)
+        return;
+    if (job == ui->app)
+        app_background(ui);
+    job->closing = true;
+    job->closed_at = dmosi_get_tick_count();
+    atomic_store(&job->cancelled, true);
+    if (job->rent != 0)
+        (void)libdmview_rent_release(job->rent);
+    show_recents(ui);
 }
 
 /* The area of the application's page: what the view declares (every screen has its own size), else the e-paper's */
@@ -777,109 +868,67 @@ static void app_job_free(app_job_t* job)
     Dmod_Free(job);
 }
 
-static void app_error(ui_t ui, const char* message)
+static void app_ended(ui_t ui, app_job_t* job, const char* message)
 {
-    app_close(ui);
-    goto_page(ui, PAGE_APPS);
-    toast(ui, message);
-}
-
-void ui_update_app(ui_t ui)
-{
-    for (app_job_t** link = &ui->jobs; *link != NULL; )
+    const bool foreground = job == ui->app;
+    app_close(ui, job);
+    if (foreground)
     {
-        app_job_t* job = *link;
-        if (job->loader != NULL && dmosi_semaphore_wait(job->finished, 1, 0) == 0)
-        {
-            app_join_loader(job);
-            if (job == ui->app && job->pid > 0)
-            {
-                const int ret = libdmview_rent_bind(ui->rent, (uint32_t)job->pid);
-                if (ret == 0)
-                {
-                    (void)libdmview_rent_set_escape(ui->rent, KEY_ESCAPE);
-                    rent_update_visible(ui);
-                }
-                else
-                    app_error(ui, "Cannot bind the application to its screen");
-            }
-        }
-
-        if (job == ui->app && !ui->app_presented &&
-            dmosi_get_tick_count() - job->started >= APP_START_MS)
-            app_error(ui, "Application took too long to start");
-
-        if (job->loader == NULL && app_process(job) == NULL)
-        {
-            if (job == ui->app)
-            {
-                if (ui->app_presented)
-                {
-                    app_close(ui);
-                    goto_page(ui, PAGE_APPS);
-                }
-                else
-                {
-                    char message[VALUE_MAX_LEN];
-                    Dmod_SnPrintf(message, sizeof(message), "%s: could not start", job->name);
-                    app_error(ui, message);
-                }
-            }
-            *link = job->next;
-            app_job_free(job);
-        }
-        else
-            link = &job->next;
-    }
-}
-
-bool ui_app_starting(ui_t ui)
-{
-    return ui->app != NULL && !ui->app_presented;
-}
-
-static void show_splash(ui_t ui, const phoneui_app_t* app)
-{
-    if (!ui->startup_view)
-        return;
-
-    set_text(&ui->cache, "splash.name", app->name);
-    set_text(&ui->cache, "splash.icon", app->icon);
-    (void)libdmview_prop_set_int(ui->cache.claim, "splash.on", 1);
-}
-
-static void app_launch(ui_t ui, int index, bool with_open, uint32_t open, char* message, size_t size)
-{
-    if (index < 0 || (unsigned)index >= ui->app_count)
-    {
-        Dmod_SnPrintf(message, size, "No such application");
         goto_page(ui, PAGE_APPS);
-        return;
+        if (message != NULL)
+            toast(ui, message);
     }
-    const phoneui_app_t* app = &ui->apps[index];
-    app_close(ui);
+    if (message != NULL)
+        DMOD_LOG_WARN("phoneui: %s: %s\n", job->name, message);
+}
+
+static void app_select(ui_t ui, app_job_t* job)
+{
+    if (ui->app != job)
+    {
+        app_background(ui);
+        /* Keep the most recently used session first. */
+        app_job_t** link = &ui->jobs;
+        while (*link != job)
+            link = &(*link)->next;
+        *link = job->next;
+        job->next = ui->jobs;
+        ui->jobs = job;
+        ui->app = job;
+    }
+    if (!job->presented && ui->startup_view)
+    {
+        set_text(&ui->cache, "splash.name", job->name);
+        set_text(&ui->cache, "splash.icon", job->icon);
+        (void)libdmview_prop_set_int(ui->cache.claim, "splash.on", 1);
+    }
+    goto_page(ui, PAGE_APP);
+    rent_update_visible(ui);
+    if (job->text_requested && app_page_visible(ui))
+        kbd_open(ui);
+}
+
+static int app_create(ui_t ui, const phoneui_app_t* app, bool with_open, uint32_t open)
+{
     app_job_t* job = Dmod_Malloc(sizeof(*job));
     if (job == NULL)
-    {
-        Dmod_SnPrintf(message, size, "%s: out of memory", app->name);
-        goto_page(ui, PAGE_APPS);
-        return;
-    }
+        return -ENOMEM;
+
     memset(job, 0, sizeof(*job));
     atomic_init(&job->cancelled, false);
     job->finished = dmosi_semaphore_create(0, 1);
 
+    app_background(ui);
     const libdmview_rect_t area = app_area(ui);
-    int ret = job->finished != NULL ? libdmview_rent_create(ui->cache.claim, &area, &ui->rent) : -ENOMEM;
+    int ret = job->finished != NULL ? libdmview_rent_create(ui->cache.claim, &area, &job->rent) : -ENOMEM;
     if (ret == 0)
-        ret = libdmview_rent_set_visible(ui->rent, false);
+        ret = libdmview_rent_set_visible(job->rent, false);
     if (ret == 0)
-        ret = libdmview_rent_name(ui->rent, job->rent_name, sizeof(job->rent_name));
+        ret = libdmview_rent_name(job->rent, job->rent_name, sizeof(job->rent_name));
     if (ret == 0 && ui->startup_view)
-        ret = libdmview_rent_set_startup_property(ui->rent, "splash.on");
+        ret = libdmview_rent_set_startup_property(job->rent, "splash.on");
     if (ret == 0)
     {
-        job->rent = ui->rent;
         Dmod_SnPrintf(job->name, sizeof(job->name), "%s", app->name);
         Dmod_SnPrintf(job->icon, sizeof(job->icon), "%s", app->icon);
         job->argv[0] = job->name;
@@ -892,8 +941,6 @@ static void app_launch(ui_t ui, int index, bool with_open, uint32_t open, char* 
             job->argv[job->argc++] = "--open";
             job->argv[job->argc++] = job->open;
         }
-        show_splash(ui, app);
-        goto_page(ui, PAGE_APP);
         job->started = dmosi_get_tick_count();
         job->loader = dmosi_thread_create(app_load, job, dmosi_thread_get_priority(NULL),
                                           APP_LOAD_STACK, "phoneui-app", NULL);
@@ -902,28 +949,144 @@ static void app_launch(ui_t ui, int index, bool with_open, uint32_t open, char* 
     }
     if (ret != 0)
     {
-        Dmod_SnPrintf(message, size, "%s: cannot start (%d)", app->name, ret);
-        app_close(ui);
+        app_close(ui, job);
         app_job_free(job);
-        goto_page(ui, PAGE_APPS);
-        return;
+        return ret;
     }
 
     job->next = ui->jobs;
     ui->jobs = job;
-    ui->app = job;
+    app_select(ui, job);
+    return 0;
+}
+
+static void app_start_pending(ui_t ui)
+{
+    if (ui->pending_app.name[0] == '\0')
+        return;
+
+    unsigned count = 0;
+    app_job_t* oldest = NULL;
+    for (app_job_t* job = ui->jobs; job != NULL; job = job->next)
+    {
+        /* Let the previous process finish freeing its resources before allocating for another one. */
+        if (job->closing || job->loader != NULL)
+            return;
+        oldest = job;
+        count++;
+    }
+    if (count >= APP_SESSIONS)
+    {
+        app_close(ui, oldest);
+        return;
+    }
+
+    const int ret = app_create(ui, &ui->pending_app, ui->pending_with_open, ui->pending_channel);
+    if (ret != 0)
+    {
+        char message[VALUE_MAX_LEN];
+        Dmod_SnPrintf(message, sizeof(message), "%s: cannot start (%d)", ui->pending_app.name, ret);
+        goto_page(ui, PAGE_APPS);
+        toast(ui, message);
+    }
+    ui->pending_app.name[0] = '\0';
+}
+
+void ui_update_app(ui_t ui)
+{
+    const uint32_t now = dmosi_get_tick_count();
+    for (app_job_t** link = &ui->jobs; *link != NULL; )
+    {
+        app_job_t* job = *link;
+        if (job->loader != NULL && dmosi_semaphore_wait(job->finished, 1, 0) == 0)
+        {
+            app_join_loader(job);
+            if (!job->closing && job->pid > 0)
+            {
+                const int ret = libdmview_rent_bind(job->rent, (uint32_t)job->pid);
+                if (ret == 0)
+                    (void)libdmview_rent_set_escape(job->rent, KEY_ESCAPE);
+                else
+                    app_ended(ui, job, "Cannot bind the application to its screen");
+            }
+        }
+
+        if (!job->closing && ((!job->opened && now - job->started >= APP_START_MS) ||
+            (!job->presented && job->shown && now - job->shown_since >= APP_START_MS)))
+            app_ended(ui, job, "Application took too long to start");
+
+        if (job->loader == NULL)
+        {
+            dmosi_process_t process = app_process(job);
+            if (process == NULL)
+            {
+                if (!job->closing)
+                {
+                    if (job->presented)
+                        app_ended(ui, job, NULL);
+                    else
+                    {
+                        char message[VALUE_MAX_LEN];
+                        Dmod_SnPrintf(message, sizeof(message), "%s: could not start", job->name);
+                        app_ended(ui, job, message);
+                    }
+                }
+                *link = job->next;
+                app_job_free(job);
+                continue;
+            }
+            if (job->closing && dmosi_get_tick_count() - job->closed_at >= APP_CLOSE_MS)
+                (void)dmosi_process_kill(process, -ECANCELED);
+        }
+        link = &job->next;
+    }
+    app_start_pending(ui);
+}
+
+bool ui_app_starting(ui_t ui)
+{
+    if (ui->pending_app.name[0] != '\0')
+        return true;
+    for (const app_job_t* job = ui->jobs; job != NULL; job = job->next)
+        if (job->closing || job->loader != NULL || (job->shown && !job->presented))
+            return true;
+    return false;
+}
+
+static void app_launch(ui_t ui, const phoneui_app_t* app, bool with_open, uint32_t open)
+{
+    app_job_t* job = app_by_name(ui, app->name);
+    if (job != NULL && !job->closing && !with_open)
+    {
+        ui->pending_app.name[0] = '\0';
+        app_select(ui, job);
+        return;
+    }
+    /* Explicit notification links still use the application's --open argument. */
+    if (job != NULL && with_open)
+        app_close(ui, job);
+    ui->pending_app = *app;
+    ui->pending_with_open = with_open;
+    ui->pending_channel = open;
+    app_start_pending(ui);
 }
 
 static bool launch_by_name(ui_t ui, const char* name, bool with_open, uint32_t open)
 {
+    const app_job_t* job = app_by_name(ui, name);
+    if (job != NULL)
+    {
+        phoneui_app_t app = {0};
+        Dmod_SnPrintf(app.name, sizeof(app.name), "%s", job->name);
+        Dmod_SnPrintf(app.icon, sizeof(app.icon), "%s", job->icon);
+        app_launch(ui, &app, with_open, open);
+        return true;
+    }
     refresh_apps(ui);
     const int index = app_index(ui, name);
     if (index < 0)
         return false;
-    char message[VALUE_MAX_LEN] = "";
-    app_launch(ui, index, with_open, open, message, sizeof(message));
-    if (message[0] != '\0')
-        toast(ui, message);
+    app_launch(ui, &ui->apps[index], with_open, open);
     return true;
 }
 
@@ -980,14 +1143,22 @@ void ui_handle(ui_t ui, const libdmview_event_t* ev)
         close_shortcut_menu(ui);
         if (value != PAGE_APPS)
             set_shortcut_picker(ui, 0);
-        if (value != PAGE_APP)
-            app_close(ui);
         ui->page = value;
+        if (value != PAGE_APP)
+        {
+            ui->pending_app.name[0] = '\0';
+            app_background(ui);
+        }
         ui->typing = false;                                         /* the field is deselected with the page, and empty */
         ui->typed[0] = '\0';
         show_typed(ui);
         rent_update_visible(ui);
-        ui_show_all(ui);                                           /* a page opens: what it shows is up to date */
+        if (app_page_visible(ui) && ui->app != NULL && ui->app->text_requested)
+            kbd_open(ui);
+        if (value == PAGE_RECENTS)
+            show_recents(ui);
+        else if (value != PAGE_APP)
+            ui_show_all(ui);
     }
     else if (strcmp(name, "overlay") == 0)
     {
@@ -998,6 +1169,8 @@ void ui_handle(ui_t ui, const libdmview_event_t* ev)
             close_shortcut_menu(ui);
             show_quick(ui);
         }
+        else if (app_page_visible(ui) && ui->app != NULL && ui->app->text_requested)
+            kbd_open(ui);
     }
     else if (strcmp(name, "dock.context") == 0)
         open_shortcut_menu(ui, value);
@@ -1023,48 +1196,64 @@ void ui_handle(ui_t ui, const libdmview_event_t* ev)
         else
         {
             DMOD_LOG_INFO("phoneui: launch %d\n", value);
-            app_launch(ui, index, false, 0, message, sizeof(message));
+            if (index >= 0)
+                app_launch(ui, &ui->apps[index], false, 0);
+        }
+    }
+    else if (strcmp(name, "recent.open") == 0 || strcmp(name, "recent.close") == 0)
+    {
+        app_job_t* job = app_by_rent(ui, (uint32_t)value);
+        if (ui->page == PAGE_RECENTS && !ui->overlay && job != NULL)
+        {
+            if (strcmp(name, "recent.open") == 0)
+                app_select(ui, job);
+            else
+                app_close(ui, job);
         }
     }
     else if (strcmp(name, "rent.closed") == 0)
     {
-        /* Its application ended by itself: the rent is of no use, the user is back at the applications */
-        if (ui->rent != 0 && (uint32_t)value == ui->rent)
-        {
-            if (ui->app_presented)
-            {
-                app_close(ui);
-                if (ui->page == PAGE_APP)
-                    goto_page(ui, PAGE_APPS);
-            }
-            else
-                app_error(ui, "Application closed before its first frame");
-        }
+        app_job_t* job = app_by_rent(ui, (uint32_t)value);
+        if (job != NULL)
+            app_ended(ui, job, job->presented ? NULL : "Application closed before its first frame");
         else if (ui->kbd_rent != 0 && (uint32_t)value == ui->kbd_rent)
-            kbd_close(ui);                                          /* the keyboard ended by itself: the application has its area back */
+            kbd_close(ui);
     }
     else if (strcmp(name, "rent.presented") == 0)
     {
-        if (ui->rent != 0 && (uint32_t)value == ui->rent)
+        app_job_t* job = app_by_rent(ui, (uint32_t)value);
+        if (job != NULL)
         {
-            ui->app_presented = true;
-            (void)libdmview_rent_set_focus(ui->rent, true);
+            job->presented = true;
+            if (job == ui->app && job->shown)
+            {
+                (void)libdmview_rent_set_focus(job->rent, true);
+                if (job->text_requested)
+                    kbd_open(ui);
+            }
         }
     }
     else if (strncmp(name, "rent.text.", 10) == 0)
     {
-        /* The application of the rent wants the keyboard, or is done with it (only the one that runs is heard) */
-        if (ui->rent != 0 && (uint32_t)value == ui->rent)
+        app_job_t* job = app_by_rent(ui, (uint32_t)value);
+        if (job != NULL)
         {
-            if (strcmp(name + 10, "on") == 0)
-                kbd_open(ui);
-            else
-                kbd_close(ui);
+            job->text_requested = strcmp(name + 10, "on") == 0;
+            if (job == ui->app)
+            {
+                if (!job->text_requested)
+                    kbd_close(ui);
+                else if (app_page_visible(ui))
+                    kbd_open(ui);
+            }
         }
     }
     else if (strcmp(name, "rent.open") == 0)
     {
-        if (ui->kbd_rent != 0 && (uint32_t)value == ui->kbd_rent)
+        app_job_t* job = app_by_rent(ui, (uint32_t)value);
+        if (job != NULL)
+            job->opened = true;
+        else if (ui->kbd_rent != 0 && (uint32_t)value == ui->kbd_rent)
         {
             ui->kbd_ready = true;
             rent_update_visible(ui);
@@ -1160,7 +1349,7 @@ void ui_handle(ui_t ui, const libdmview_event_t* ev)
             goto_page(ui, PAGE_HOME);
         else if (value == (int)KEY_ESCAPE && ui->page == PAGE_APP)
         {
-            app_close(ui);                                          /* Escape leaves the application */
+            app_background(ui);                                     /* Escape leaves the application in the background */
             goto_page(ui, PAGE_APPS);
         }
     }
@@ -1183,6 +1372,7 @@ ui_t ui_new(uint32_t claim, phoneui_backend_t backend, const ui_keyboard_t* keyb
     int32_t count;
     ui->notification_panel = libdmview_prop_get_int(claim, "n.count", &count) == 0;
     ui->startup_view = libdmview_prop_get_int(claim, "splash.on", &count) == 0;
+    ui->recents_view = libdmview_prop_get_int(claim, "recents.count", &count) == 0;
     ui->shortcuts_view = libdmview_prop_get_int(claim, "dock.menu", &count) == 0;
     ui->shortcut_picker_view = libdmview_prop_get_int(claim, "dock.pick", &count) == 0;
     if (ui->shortcuts_view)
@@ -1202,7 +1392,9 @@ void ui_free(ui_t ui)
 {
     if (ui == NULL)
         return;
-    app_close(ui);
+    app_background(ui);
+    for (app_job_t* job = ui->jobs; job != NULL; job = job->next)
+        app_close(ui, job);
     while (ui->jobs != NULL)
     {
         app_job_t* job = ui->jobs;
@@ -1214,5 +1406,8 @@ void ui_free(ui_t ui)
             (void)dmosi_process_kill(process, -ECANCELED);
         app_job_free(job);
     }
+    dmosi_process_t keyboard = ui->kbd_pid != 0 ? dmosi_process_find_by_id(ui->kbd_pid) : NULL;
+    if (keyboard != NULL && dmosi_process_wait(keyboard, 500) != 0)
+        (void)dmosi_process_kill(keyboard, -ECANCELED);
     Dmod_Free(ui);
 }

@@ -37,7 +37,7 @@ body { font-size: 12px; line-height: 1.2; }
 #status .pct { position: absolute; left: 196px; width: 20px; top: 3px; font-size: 10px; font-weight: 700; text-align: right; }
 #status .bt { left: 220px; }
 #nav { position: absolute; left: 0; top: 294px; width: 240px; height: 26px; background: #fff; border-top: 1px solid #000; z-index: 9; display: flex; }
-#nav .nb { width: 80px; height: 25px; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+#nav .nb { width: 70px; height: 25px; display: flex; align-items: center; justify-content: center; font-size: 20px; }
 
 /* pages */
 .page { position: absolute; left: 0; top: 19px; width: 240px; height: 275px; background: #fff; opacity: 0; pointer-events: none; }
@@ -148,3 +148,21 @@ body { font-size: 12px; line-height: 1.2; }
 .pin-title { position: absolute; left: 12px; top: 10px; font-size: 15px; font-weight: bold; }
 .pin-row { position: absolute; left: 10px; width: 178px; height: 27px; padding: 0 7px; color: #000; background: #fff; border: 1px solid #000; border-radius: 4px; text-align: left; }
 .pin-cancel { position: absolute; right: 10px; bottom: 8px; width: 61px; height: 25px; color: #fff; background: #000; border-radius: 4px; }
+
+/* Open applications */
+#nav #nav-home { width: 65px; }
+#nav #nav-recents { width: 50px; border: 0; background: transparent; padding: 0; }
+#nav #nav-recents svg { width: 19px; height: 19px; color: #000; }
+#nav #nav-apps { width: 55px; }
+.recent-heading { position: absolute; top: 20px; width: 240px; text-align: center; font-size: 16px; }
+#recent-empty { position: absolute; top: 119px; width: 240px; text-align: center; }
+#recent-strip { position: absolute; left: 0; top: 51px; width: 240px; height: 194px; overflow-x: auto; overflow-y: hidden; }
+.recent-track { position: relative; width: 616px; height: 194px; pointer-events: none; }
+.recent-card { position: absolute; top: 5px; width: 176px; height: 183px; border: 2px solid #000; border-radius: 12px; pointer-events: auto; }
+.recent-card.hidden, .recent-card.hidden button { pointer-events: none; }
+.recent-open, .recent-close { position: absolute; background: #fff; color: #000; font: inherit; }
+.recent-open { left: 0; top: 0; width: 100%; height: 100%; border: 0; border-radius: 12px; }
+.recent-icon { position: absolute; left: 62px; top: 54px; width: 48px; height: 48px; object-fit: none; }
+.recent-title { position: absolute; left: 8px; top: 115px; width: 156px; text-align: center; font-size: 14px; }
+.recent-close { z-index: 2; right: 7px; top: 7px; width: 31px; height: 31px; border: 1px solid #000; border-radius: 15px; font-size: 19px; }
+.recent-close:active { background: #000; color: #fff; }

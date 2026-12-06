@@ -41,6 +41,8 @@ Texts are at most 48 bytes (a property holds 64).
 | `dock.menu` | 0/1 | the slot picker for a home shortcut is open |
 | `dock.app` | text | the application being pinned |
 | `d<0..3>.on`, `.name`, `.icon` | 0/1, text, text | whether a slot is assigned, its module name, and its icon path without the extension |
+| `recents.count` | 0..3 | number of open sessions |
+| `r<0..2>.id`, `.name`, `.icon` | int, text, text | open sessions, most recently used first. The rent ID identifies the session, 0 hides the card |
 | `splash.on` | 0/1 | launcher fallback on the app page, cleared by dmview during the first application frame |
 | `splash.name`, `splash.icon` | text | app name and launcher icon path for the fallback |
 | `app.x`, `app.y`, `app.w`, `app.h` | int | the area of page 6 (an application) in the view's coordinates: the rent of the screen an application gets. The view declares it (the default of the property); the application reads it when it launches one (without, the e-paper's 0,19,240x275) |
@@ -58,9 +60,11 @@ Texts are at most 48 bytes (a property holds 64).
 
 | Event | Value | When |
 |-------|-------|------|
-| `page` | 0 home, 1 apps, 2 inbox, 3 chat, 4 quick settings, 5 store, 6 an application | a page opened (the application refreshes what it shows; leaving page 6 ends the application) |
+| `page` | 0 home, 1 apps, 2 inbox, 3 chat, 4 quick settings, 5 store, 6 an application, 8 open apps | a page opened. Leaving page 6 hides the app view and retains the process |
 | `overlay` | 1: the shade or the lock screen was opened over the page, 0: nothing is over it now | an application in a rent is put aside while something is over the page (the rent is hidden: not drawn, no input, no timers) and comes back when nothing is. A rent has no place below what the owner draws: it is not a window |
-| `launch` | the cell of the grid (0..23, the order of `a<i>`) | an application's icon was touched: pin it to the active dock position, or start it in a screen rent during normal browsing |
+| `launch` | the cell of the grid (0..23, the order of `a<i>`) | an application's icon was touched: pin it to the active dock position, or open its session during normal browsing |
+| `recent.open` | rent ID | resume the selected session |
+| `recent.close` | rent ID | close the session and release its screen rent |
 | `dock` | the slot 0..3 | launch a pinned app, or open the app drawer to choose an app for an empty slot |
 | `dock.context` | the visible grid cell | open the slot picker for the app held in the drawer |
 | `dock.pin` | the slot 0..3 | assign the selected app to the slot |
@@ -85,3 +89,8 @@ The apps search filters launcher module names as text arrives. Visible slots car
 
 
 Home shortcuts store module names in `/ext/phoneui-shortcuts` (`PHONEUI_SHORTCUTS` can set another persistent path). A shortcut remains assigned when its application is temporarily unavailable. The launcher resolves the icon and the application through the current app catalog.
+
+PhoneUI retains up to three application sessions. Opening a fourth asks the least recently used session to exit and waits
+for it to release its resources. Opening an app by its icon resumes the existing session. A hidden app receives
+`rent.visible=0` and keeps running. Its view does not draw, receive input or run view timers. Closing a card releases
+the claim and gives the process time to exit before terminating it. Notification links continue to pass `--open` at launch.

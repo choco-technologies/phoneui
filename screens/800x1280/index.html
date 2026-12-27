@@ -1,0 +1,474 @@
+<!DOCTYPE html><html lang="pl"><head><meta charset="utf-8"><title>ChocoPhone · dmodOS</title><link rel="stylesheet" href="../../assets/fonts/inter.css"><style>
+/* Subset of Inter-400.ttf, generated with fontTools subset --text='0123456789:-'. */
+@font-face{font-family:"Inter Clock";font-style:normal;font-weight:400;src:url("../../assets/fonts/Inter-Clock-400.ttf") format("truetype")}
+.big.clock{font-family:"Inter Clock",Inter,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:#10131d;color:#fff;font:26px Inter,sans-serif;display:grid;place-items:center;height:100dvh;overflow:hidden}button,input{font:inherit}button{color:inherit;border:0;cursor:pointer;background:none;-webkit-tap-highlight-color:transparent}button:active{transform:scale(.94)}#phone{width:800px;height:1280px;position:relative;overflow:hidden;background:#17243e;isolation:isolate;transform-origin:center;border-radius:0;box-shadow:0 32px 144px #0008}.wall{position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 80% 15%,#b5a5f9 0,transparent 40%),radial-gradient(ellipse at 10% 70%,#377f93 0,transparent 55%),linear-gradient(145deg,#19223e,#49477b 45%,#122b42);overflow:hidden}.wall:before,.wall:after{content:'';position:absolute;width:1083px;height:800px;border-radius:45%;transform:rotate(-32deg);background:linear-gradient(120deg,#9bd6d544,#a897ff55 45%,#121e43);top:448px;left:-250px;box-shadow:0 -3px 64px #b5b8ff44}.wall:after{top:752px;left:-117px;background:linear-gradient(130deg,#1c485d,#132139 70%);transform:rotate(-28deg)}svg{width:38px;height:38px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}.status{position:absolute;top:0;left:0;right:0;height:67px;display:flex;align-items:center;justify-content:space-between;padding:0 33px;z-index:20;font-size:22px;font-weight:600;touch-action:none}.status .right{display:flex;align-items:center;gap:11px}.status svg{width:30px;height:30px}.brand{display:flex;gap:13px;align-items:center}.diamond{width:18px;height:18px;border:3px solid #d5dbff;transform:rotate(45deg);border-radius:5px}.screen{position:absolute;inset:67px 0 93px;transition:opacity .25s,transform .3s;opacity:0;transform:translateY(32px) scale(.98);pointer-events:none;padding:38px}.screen.active{opacity:1;transform:none;pointer-events:auto}.hero{margin-top:78px}.big{font-size:127px;letter-spacing:-11px;font-weight:300;line-height:1.05;font-variant-numeric:tabular-nums}.date{font-size:29px;color:#e0e4f5;margin:14px 0}.eyebrow{font-size:18px;letter-spacing:4px;text-transform:uppercase;color:#c2d0eb}.glass{background:#e8efff16;border:2px solid #ffffff24;border-radius:38px;}.browser-preview .glass{backdrop-filter:blur(29px)}.widget{padding:29px;margin-top:54px;display:flex;align-items:center;justify-content:space-between}.muted{color:#b9c5da;font-size:21px}.dock{position:absolute;bottom:40px;left:40px;right:40px;display:flex;justify-content:space-around;padding:24px 13px}.app{display:flex;align-items:center;flex-direction:column;gap:13px;width:150px;font-size:19px}.nav{height:93px;position:absolute;bottom:0;left:0;right:0;display:flex;align-items:center;justify-content:space-around;background:#10182758;z-index:30;}.browser-preview .nav{backdrop-filter:blur(29px)}.nav button{width:24%;height:100%;color:#e3e8ff}.nav svg{width:37px;height:37px}.nav:after{content:'';position:absolute;bottom:8px;width:167px;height:5px;border-radius:14px;background:#ffffff36;pointer-events:none}.drawer{background:#151d30e8;border-radius:45px 45px 0 0;padding-top:46px}.browser-preview .drawer{backdrop-filter:blur(40px)}h1{font-size:46px;font-weight:550;letter-spacing:-2px;margin:13px 0 30px}.search{position:relative;width:100%;height:80px;border:2px solid #ffffff20;background:#ffffff0e;border-radius:29px;color:white;outline:none}.search span{position:absolute;left:28px;top:24px}.apps-region{position:relative;height:678px;margin-top:45px}.apps-viewport{position:absolute;top:0;left:0;right:0;height:100%;overflow-x:hidden;overflow-y:auto}.apps-viewport.short{height:339px}.apps{position:relative;height:678px}.apps .app{position:absolute}.apps .app span{display:block;width:150px;text-align:center}.shade{position:absolute;inset:0 0 93px;background:#111a2deF;z-index:40;transform:translateY(-105%);padding:43px 38px;overflow:auto;touch-action:pan-y}.browser-preview .shade{backdrop-filter:blur(40px)}.shade.open{transform:none}.shadehead{display:flex;justify-content:space-between;align-items:center}#lockbtn{width:77px;height:77px;display:grid;place-items:center}#lockbtn:active{background:#5b6ec8;color:#fff;box-shadow:inset 0 0 0 3px #cdd5ff;border-radius:19px}.shade .big{font-size:77px;letter-spacing:-5px}.toggles{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:35px 0}.toggle{text-align:left;border-radius:32px;background:#ffffff10;padding:24px;display:flex;align-items:center;gap:19px;font-size:22px;min-height:106px}.toggle.on{background:#c4caff;color:#182343}.toggle small{display:block;opacity:.7;margin-top:5px}.range{display:flex;align-items:center;gap:19px;padding:19px 27px;background:#ffffff12;border-radius:40px}input[type=range]{width:100%;accent-color:#c4caff}.sectionhead{display:flex;justify-content:space-between;align-items:center;margin:40px 0 16px}.sectionhead button{font-size:19px;color:#c4caff}.note{position:relative;padding:16px 28px;margin:10px 0;min-height:93px;border-radius:30px;background:#ffffff0e;display:flex;gap:21px;align-items:flex-start}.note b{font-size:22px}.note p{margin:8px 0 0;font-size:21px;color:#c4cde1}.note svg{color:#c4caff}.handle{height:8px;width:73px;background:#ffffff55;border-radius:16px;margin:35px auto 0;cursor:pointer}/* Keep the foreground in the same place while the backdrop is prepared. */
+.lock-layer{z-index:49;position:absolute;inset:0;transform:translateY(-100%);pointer-events:none}
+.lock-layer.open{transform:none}
+.lock-cover{background:#17243e}
+.lock-glass{background:#0b142c44;backdrop-filter:blur(14px)}
+.lock{z-index:50;position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:144px 43px 56px;transform:translateY(-100%);pointer-events:none;touch-action:none}.lock.open{transform:none;pointer-events:auto}
+.browser-preview .shade{transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.browser-preview .lock-cover{display:none}
+.browser-preview .lock,.browser-preview .lock-glass{transform:none;opacity:0;transition:opacity .4s}
+.browser-preview .lock.open,.browser-preview .lock-glass.open{opacity:1}.lock .big{font-size:127px}.locknotes{width:100%;margin-top:67px}.unlock{margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:19px;color:#e3e8ff}.detail{background:#151e32f5;border-radius:42px;padding:38px}.detail textarea{width:100%;height:320px;background:#ffffff0e;border:2px solid #ffffff22;color:white;padding:19px;border-radius:19px;resize:none}.action{background:#c4caff;color:#17213c;border-radius:26px;padding:19px 33px;margin-top:19px}.dim{position:absolute;inset:0;background:#000;pointer-events:none;z-index:60;opacity:0}.power{position:absolute;right:33px;top:19px;padding:13px}.empty{color:#abb8d0;padding:24px;text-align:center}.hint{font-size:19px;color:#b9c5da;margin-top:22px}.kbd{display:grid;grid-template-columns:repeat(10,1fr);gap:6px;margin-top:24px}.kbd button{background:#ffffff15;border-radius:10px;height:56px;padding:0}.kbd .wide{grid-column:span 5}.toast.off{opacity:0}.toast{position:absolute;bottom:128px;left:100px;right:100px;text-align:center;background:#dce1ff;color:#17213c;padding:19px 33px;border-radius:35px;z-index:70;pointer-events:none}.apphost{position:absolute;inset:67px 0 93px;display:none}.apphost.active{display:block}.hidden{opacity:0}
+/* Touch targets span the full bar; the driver reports the selected brightness. */
+.brightness-steps{display:flex;flex:1;align-items:center;gap:5px;height:51px}
+.brightness-steps button{flex:1;min-width:0;height:51px;padding:0;display:grid;align-items:center}
+.brightness-steps button span{width:100%;height:8px;border-radius:5px;background:#ffffff25}
+.brightness-steps button.on span{background:#c4caff}
+.range.no-brightness{display:none}
+.note.note-hidden,.notes-empty.note-hidden{opacity:0}
+#notes{position:relative}
+.notes-empty{position:absolute;left:0;top:5px;margin:0}
+.note-copy{position:absolute;left:90px;top:16px;width:583px}
+.note-copy b,.note-copy p{display:block;margin:0;text-align:left}
+.note-copy p{margin-top:8px}
+.wifi-indicator.hidden{opacity:0}
+.launch-card{position:absolute;left:67px;top:483px;width:667px;height:282px;text-align:center}
+.launch-card img{position:absolute}
+.launch-icon{left:282px;top:19px;width:77px;height:77px;object-fit:none}
+.launch-title{position:absolute;top:134px;left:0;right:0;font-size:34px;font-weight:600}
+.launch-status{position:absolute;top:195px;left:0;right:0;font-size:22px}
+.status .power-icons{position:relative;width:30px;height:30px}.status .power-icons svg{position:absolute;left:0;top:0}.power-summary{margin:13px 0 0;font-size:22px}
+
+.dock .shortcut{position:relative;z-index:1}
+.dock-art{position:relative;width:94px;height:94px}
+.dock-add{position:absolute;inset:0;border-radius:32px;background:#6076b5;text-align:center;line-height:94px;font-size:48px}
+.dock-img{position:absolute;inset:0;width:94px;height:94px;object-fit:none}
+.dock-label{display:block;width:150px;height:32px;overflow:hidden;text-align:center}
+.pin-menu{position:absolute;inset:0;z-index:18}
+.pin-scrim{position:absolute;inset:0;background:#03081488}
+.pin-card{position:absolute;left:80px;top:357px;width:640px;height:566px;background:#1a2539;border:2px solid #546480;border-radius:35px}
+.pin-app{position:absolute;left:37px;right:37px;top:62px;height:38px;color:#b9c9e7;overflow:hidden;font-size:26px}
+.pin-title{position:absolute;left:37px;top:22px;font-size:29px;font-weight:600}
+.pin-row{position:absolute;left:23px;width:590px;height:72px;padding:0 20px;text-align:left;background:#293752;border-radius:16px;font-size:26px}
+.pin-row:active,.pin-cancel:active{background:#465b7b}
+.pin-cancel{position:absolute;right:23px;bottom:19px;width:170px;height:67px;border-radius:16px;color:#cfddfb}
+.browser-preview .pin-menu.hidden{pointer-events:none}
+#toast-text{display:block;width:100%;height:32px;overflow:hidden}
+
+.nav #nb-home{width:28%}
+#nb-recents.active,#nb-recents:active{color:#c3b9ff;background:#b9a7ff2b}
+#recents{z-index:2;background:#121b36}
+.browser-preview #recents:not(.active) *{pointer-events:none}
+.recent-heading{position:absolute;left:110px;top:106px;width:580px;margin:0;text-align:center;font-size:42px;font-weight:600;letter-spacing:-1px}
+#recent-empty{position:absolute;left:67px;top:496px;width:667px;text-align:center;color:#bdc8e5}
+#recent-strip{position:absolute;left:0;top:211px;width:800px;height:795px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.recent-track{position:relative;width:1987px;height:795px;pointer-events:none}
+.recent-card{position:absolute;top:10px;width:567px;height:758px;background:#282c53;border:2px solid #9b91d46e;border-radius:42px;pointer-events:auto}
+.recent-card.hidden{opacity:0;pointer-events:none}
+.recent-card.hidden button{pointer-events:none}
+.recent-open{position:absolute;left:0;top:0;width:100%;height:100%;border-radius:42px;pointer-events:auto}
+.recent-open:active{background:#a39bff35}
+.recent-icon{position:absolute;left:222px;top:291px;width:94px;height:94px;object-fit:none}
+.recent-title{position:absolute;top:418px;left:40px;width:483px;height:90px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:34px;font-weight:600}
+.recent-close{position:absolute;z-index:2;right:21px;top:21px;width:77px;height:77px;border-radius:38px;background:#b5b4ec29;font-size:45px;line-height:77px;color:#eeeaff}
+.recent-close svg{width:38px;height:38px;vertical-align:middle}
+.recent-close:active{background:#c9b5ff77}
+</style></head><body><main id="phone"><div class="wall"></div><div class="status" id="status"><span class="brand"><span class="diamond"></span><span id="statusTime">--:--</span></span><span class="right" id="indicators"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20v-3m6 3v-7m6 7V9m6 11V4"/></svg><svg id="wifi-indicator" class="wifi-indicator hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0M8 16a6 6 0 0 1 8 0"/><circle cx="12" cy="20" r="1"/></svg>
+<span class="power-icons"><svg id="power-plug" class="power-indicator hidden" aria-label="Zasilanie zewnętrzne" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v5m6-5v5M7 8h10v4a5 5 0 0 1-10 0V8Zm5 9v4"/></svg>
+<svg id="power-battery" class="power-indicator hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="18" height="12" rx="3"/><path d="M22 10v4"/></svg>
+<svg id="power-charging" class="power-indicator hidden" aria-label="Ładowanie" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m13 2-9 12h7l-1 8 10-12h-7l1-8Z"/></svg></span>
+<span id="power-percent" class="power-indicator hidden"></span></span></div>
+<section class="screen active" id="home"><div class="hero"><div class="eyebrow">dmodOS / ChocoPhone</div><div class="big clock" id="homeTime">--:--</div><div class="date" id="homeDate">Time not set</div></div><div class="widget glass" id="widget"><div><div class="eyebrow">Centrum powiadomień</div><div style="font-size:34px;margin-top:10px" id="summary">Brak powiadomień</div><div class="muted">Dotknij, aby zobaczyć</div></div><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17h16l-3-4V9a5 5 0 0 0-10 0v4Zm6 4h4"/></svg></span></div><div class="dock glass" id="dock"><button class="app shortcut" id="dock0"><span class="dock-art"><span class="dock-add" id="dock-add0">+</span><img class="dock-img hidden" id="dock-icon0" src="appicon.png" data-dmod-src="d0.icon"></span><span class="dock-label" id="dock-name0">Dodaj</span></button>
+<button class="app shortcut" id="dock1"><span class="dock-art"><span class="dock-add" id="dock-add1">+</span><img class="dock-img hidden" id="dock-icon1" src="appicon.png" data-dmod-src="d1.icon"></span><span class="dock-label" id="dock-name1">Dodaj</span></button>
+<button class="app shortcut" id="dock2"><span class="dock-art"><span class="dock-add" id="dock-add2">+</span><img class="dock-img hidden" id="dock-icon2" src="appicon.png" data-dmod-src="d2.icon"></span><span class="dock-label" id="dock-name2">Dodaj</span></button>
+<button class="app shortcut" id="dock3"><span class="dock-art"><span class="dock-add" id="dock-add3">+</span><img class="dock-img hidden" id="dock-icon3" src="appicon.png" data-dmod-src="d3.icon"></span><span class="dock-label" id="dock-name3">Dodaj</span></button></div></section>
+<section class="screen drawer" id="menu"><div class="eyebrow">Twoja przestrzeń</div><h1>Aplikacje</h1><button class="search" id="search" style="text-align:left"><span id="search-text">Szukaj aplikacji…</span></button><div class="apps-region"><div class="apps-viewport" id="apps-viewport"><div class="apps" id="apps"></div></div><div class="apps-viewport short hidden" id="apps-viewport-short"><div class="apps" id="apps-short"></div></div></div></section>
+
+<section class="apphost" id="apphost"></section>
+
+<div class="launch-card hidden" id="launch-card">
+<img class="launch-icon" id="launch-icon" src="appicon.png" data-dmod-src="splash.icon">
+<div class="launch-title" id="launch-title">Aplikacja</div>
+<div class="launch-status muted">Uruchamianie…</div>
+</div>
+<div class="pin-menu hidden" id="pin-menu" role="dialog" aria-labelledby="pin-title">
+  <div class="pin-scrim" id="pin-scrim"></div>
+  <div class="pin-card">
+    <div class="pin-title" id="pin-title">Przypnij do pulpitu</div>
+    <div class="pin-app" id="pin-app">Application</div>
+    <button class="pin-row" id="pin-slot0" style="top:125px">1 · Wolne miejsce</button>
+    <button class="pin-row" id="pin-slot1" style="top:206px">2 · Wolne miejsce</button>
+    <button class="pin-row" id="pin-slot2" style="top:288px">3 · Wolne miejsce</button>
+    <button class="pin-row" id="pin-slot3" style="top:370px">4 · Wolne miejsce</button>
+    <button class="pin-cancel" id="pin-cancel">Anuluj</button>
+  </div>
+</div>
+<nav class="nav"><button id="nb-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></button><button id="nb-home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/></svg></button><button id="nb-recents" aria-label="Otwarte aplikacje"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M7 6V4h14v12h-2"/><rect x="3" y="8" width="14" height="12" rx="2"/></svg></button><button id="nb-menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button></nav>
+<section class="shade" id="shade"><div class="shadehead"><div><div class="big clock" id="shadeTime">--:--</div><div class="muted date" id="shadeDate">Time not set</div></div><button id="lockbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v10M6 5a9 9 0 1 0 12 0"/></svg></button></div><div class="toggles" id="toggles"><button class="toggle" id="tg0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0M8 16a6 6 0 0 1 8 0"/><circle cx="12" cy="20" r="1"/></svg><span>Wi-Fi<small id="wifi-radio-state">Wyłączone</small></span></button><button class="toggle " id="tg1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20l7-6L5 5m0 14L19 8Z"/></svg><span>Bluetooth<small>Wyłączone</small></span></button><button class="toggle on" id="tg2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20v-3m6 3v-7m6 7V9m6 11V4"/></svg><span>Dane mobilne<small>Włączone</small></span></button><button class="toggle " id="tg3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 2 8 8 5v2l-8-2v5l3 2H7l3-2v-5l-8 2v-2l8-5Z"/></svg><span>Tryb samolotowy<small>Wyłączone</small></span></button><button class="toggle " id="tg4"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z"/></svg><span>Nie przeszkadzać<small>Wyłączone</small></span></button><button class="toggle " id="tg5"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 2 8 0 3 6-4 5v9H9v-9L5 8Z"/></svg><span>Latarka<small>Wyłączone</small></span></button></div><div class="range" id="brightness"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg></span>
+<div class="brightness-steps" aria-label="Jasność ekranu">
+<button id="brightness-1" aria-label="10%" class="on"><span></span></button>
+<button id="brightness-2" aria-label="20%" class="on"><span></span></button>
+<button id="brightness-3" aria-label="30%" class="on"><span></span></button>
+<button id="brightness-4" aria-label="40%" class="on"><span></span></button>
+<button id="brightness-5" aria-label="50%" class="on"><span></span></button>
+<button id="brightness-6" aria-label="60%" class="on"><span></span></button>
+<button id="brightness-7" aria-label="70%"><span></span></button>
+<button id="brightness-8" aria-label="80%"><span></span></button>
+<button id="brightness-9" aria-label="90%"><span></span></button>
+<button id="brightness-10" aria-label="100%"><span></span></button>
+</div></div>
+<p class="muted power-summary" id="power-summary">Stan baterii niedostępny</p>
+<div class="sectionhead"><b>Powiadomienia</b></div><div id="notes">
+<p class="muted notes-empty" id="notes-empty">Brak powiadomień</p>
+<div class="note note-hidden" id="n0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11a9 9 0 0 1-9 9H3l2-5a9 9 0 1 1 16-4Z"/></svg><div class="note-copy"><b id="n0-title">Powiadomienie</b><p id="n0-text">Treść powiadomienia</p></div></div>
+<div class="note note-hidden" id="n1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11a9 9 0 0 1-9 9H3l2-5a9 9 0 1 1 16-4Z"/></svg><div class="note-copy"><b id="n1-title">Powiadomienie</b><p id="n1-text">Treść powiadomienia</p></div></div>
+<div class="note note-hidden" id="n2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11a9 9 0 0 1-9 9H3l2-5a9 9 0 1 1 16-4Z"/></svg><div class="note-copy"><b id="n2-title">Powiadomienie</b><p id="n2-text">Treść powiadomienia</p></div></div>
+</div><div class="handle" id="handle"></div><button style="width:100%;padding:14px" id="closeshade">Zamknij panel</button></section>
+<div class="lock-layer lock-cover" id="lock-cover"></div><div class="lock-layer lock-glass" id="lock-glass"></div>
+<section class="lock" id="lock"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></svg></span><div class="big clock" id="lockTime">--:--</div><div class="date" id="lockDate">Time not set</div><div class="locknotes" id="locknotes">
+<div class="note note-hidden" id="ln0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11a9 9 0 0 1-9 9H3l2-5a9 9 0 1 1 16-4Z"/></svg><div class="note-copy"><b id="ln0-title">Powiadomienie</b><p id="ln0-text">Treść powiadomienia</p></div></div>
+<div class="note note-hidden" id="ln1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11a9 9 0 0 1-9 9H3l2-5a9 9 0 1 1 16-4Z"/></svg><div class="note-copy"><b id="ln1-title">Powiadomienie</b><p id="ln1-text">Treść powiadomienia</p></div></div>
+<div class="note note-hidden" id="ln2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11a9 9 0 0 1-9 9H3l2-5a9 9 0 1 1 16-4Z"/></svg><div class="note-copy"><b id="ln2-title">Powiadomienie</b><p id="ln2-text">Treść powiadomienia</p></div></div>
+</div><button class="unlock" id="unlockbtn"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 15 7-7 7 7"/></svg></span>Dotknij, aby odblokować</button></section><div class="toast off" id="toast"><span id="toast-text">Toast</span></div><div class="dim"></div>
+<section class="screen" id="recents">
+  <h1 class="recent-heading">Otwarte aplikacje</h1>
+  <div id="recent-empty">Brak otwartych aplikacji</div>
+  <div id="recent-strip">
+    <div class="recent-track">
+      <article class="recent-card hidden" id="recent0" style="left:117px">
+        <button class="recent-open" id="recent-open0" aria-label="Wróć do aplikacji">
+          <img class="recent-icon" src="appicon.png" data-dmod-src="r0.icon" alt="">
+          <span class="recent-title" id="recent-title0">Application</span>
+        </button>
+        <button class="recent-close" id="recent-close0" aria-label="Zamknij aplikację"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </article>
+      <article class="recent-card hidden" id="recent1" style="left:710px">
+        <button class="recent-open" id="recent-open1" aria-label="Wróć do aplikacji">
+          <img class="recent-icon" src="appicon.png" data-dmod-src="r1.icon" alt="">
+          <span class="recent-title" id="recent-title1">Application</span>
+        </button>
+        <button class="recent-close" id="recent-close1" aria-label="Zamknij aplikację"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </article>
+      <article class="recent-card hidden" id="recent2" style="left:1303px">
+        <button class="recent-open" id="recent-open2" aria-label="Wróć do aplikacji">
+          <img class="recent-icon" src="appicon.png" data-dmod-src="r2.icon" alt="">
+          <span class="recent-title" id="recent-title2">Application</span>
+        </button>
+        <button class="recent-close" id="recent-close2" aria-label="Zamknij aplikację"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </article>
+    </div>
+  </div>
+</section>
+</main><script src="../../assets/dmod.js"></script><script>const $=id=>document.getElementById(id);
+const scr=['home','menu','apphost','recents'];
+/* the pages the application knows (docs/contract.md): 0 home, 1 the applications, 6 an application (its rent), 8 open apps */
+const pnum=[0,1,6,8];
+let page=0;
+function go(s){
+    closeShade();
+    if(s==='recents'){
+        $('nb-recents').classList.add('active');
+        if(page!==8) recentStrip.scrollLeft=0;
+    }else $('nb-recents').classList.remove('active');
+    for(let i=0;i<4;i++){if(scr[i]===s){$(scr[i]).classList.add('active');if(page!==pnum[i]){page=pnum[i];dmod.emit('page',pnum[i]);}}else $(scr[i]).classList.remove('active');}}
+/* What lies over the page (the shade, the lock screen) covers an application's rent too: the application is told to be put aside
+   (the event "overlay" - 1 when something is over, 0 when nothing is) and the owner hides its rent, as it does on any other page */
+let shadeOn=false,lockOn=false,overOn=false;
+function overlay(){const o=shadeOn||lockOn;if(o!==overOn){overOn=o;dmod.emit('overlay',o?1:0);}}
+function openShade(){shadeOn=true;$('shade').classList.add('open');overlay();}
+function closeShade(){shadeOn=false;$('shade').classList.remove('open');overlay();}
+let lockTimer=0;
+function showLockGlass(){
+    lockTimer=0;
+    $('lock-glass').classList.add('open');
+    $('lock-cover').classList.remove('open');
+}
+function setLock(on){
+    if(lockOn===on)return;
+    lockOn=on;
+    if(on){
+        $('lock').classList.add('open');
+        $('lock-cover').classList.add('open');
+        lockTimer=setTimeout(showLockGlass,60);
+    }else{
+        if(lockTimer)clearTimeout(lockTimer);
+        lockTimer=0;
+        $('lock').classList.remove('open');
+        $('lock-glass').classList.remove('open');
+        $('lock-cover').classList.remove('open');
+    }
+    overlay();
+}
+$('widget').onclick=()=>openShade();
+$('status').onclick=()=>openShade();
+$('nb-back').onclick=()=>{if(page===6)go('menu');else go('home');};
+$('nb-home').onclick=()=>go('home');
+$('nb-menu').onclick=()=>go('menu');
+$('nb-recents').onclick=()=>go('recents');
+$('closeshade').onclick=()=>closeShade();
+$('handle').onclick=()=>closeShade();
+$('lockbtn').onclick=()=>{setLock(true);closeShade();};
+$('unlockbtn').onclick=()=>setLock(false);
+$('lock').onclick=()=>setLock(false);
+
+/* where an application lives: the area of its page (the owner rents it to the application: app.* are read by phoneui) */
+dmod.prop('app.x',0);dmod.prop('app.y',67);dmod.prop('app.w',800);dmod.prop('app.h',1120);dmod.prop('kbd.h',480);dmod.prop('apps.slots',16);
+/* the application moves the view to a page (the value modulo 16; the rest counts, so that the same page can be asked for again) */
+
+const recentStrip = document.getElementById('recent-strip');
+dmod.prop('recents.count',0);
+const recentEmpty = document.getElementById('recent-empty');
+recentStrip.addEventListener('scroll',()=>{
+    const count=dmod.get('recents.count');
+    if(count<=1 && recentStrip.scrollLeft>0) recentStrip.scrollLeft=0;
+    else if(count===2 && recentStrip.scrollLeft>356) recentStrip.scrollLeft=356;
+});
+dmod.onchange('recents.count',()=>{
+    const count = dmod.get('recents.count');
+    if(count === 0) recentEmpty.classList.remove('hidden'); else recentEmpty.classList.add('hidden');
+    if(count <= 1) recentStrip.scrollLeft = 0;
+    else if(count === 2 && recentStrip.scrollLeft > 356) recentStrip.scrollLeft = 356;
+});
+for(let i=0;i<3;i++){
+    const prop='r'+i+'.id';
+    dmod.prop(prop,0);
+    dmod.prop('r'+i+'.name','Application');
+    dmod.prop('r'+i+'.icon','appicon');
+    const card=document.getElementById('recent'+i);
+    const title=document.getElementById('recent-title'+i);
+    dmod.onchange(prop,()=>{if(dmod.get(prop)>0) card.classList.remove('hidden'); else card.classList.add('hidden');});
+    dmod.onchange('r'+i+'.name',()=>title.innerText=dmod.get('r'+i+'.name'));
+    document.getElementById('recent-open'+i).onclick=()=>{if(dmod.get(prop)>0) dmod.emit('recent.open',dmod.get(prop));};
+    document.getElementById('recent-close'+i).onclick=()=>{if(dmod.get(prop)>0) dmod.emit('recent.close',dmod.get(prop));};
+}
+
+dmod.prop('goto',0);
+dmod.onchange('goto',()=>{const g=dmod.get('goto')%16;if(g===6)go('apphost');else if(g===1)go('menu');else if(g===8)go('recents');else go('home');});
+
+dmod.prop('dock.pick',0);
+dmod.prop('dock.menu',0);
+dmod.prop('dock.app','Application');
+const pinMenu=$('pin-menu');
+dmod.onchange('dock.app',()=>$('pin-app').innerText=dmod.get('dock.app'));
+dmod.onchange('dock.menu',()=>{
+    if(dmod.get('dock.menu')>0)pinMenu.classList.remove('hidden');
+    else pinMenu.classList.add('hidden');
+});
+$('pin-scrim').onclick=()=>dmod.emit('dock.cancel',0);
+$('pin-cancel').onclick=()=>dmod.emit('dock.cancel',0);
+for(let i=0;i<4;i++){
+    const dock=$('dock'+i), icon=$('dock-icon'+i), add=$('dock-add'+i);
+    const option=$('pin-slot'+i);
+    const on='d'+i+'.on', name='d'+i+'.name';
+    dmod.prop(on,0);
+    dmod.prop(name,'');
+    dmod.prop('d'+i+'.icon','appicon');
+    dock.onclick=()=>dmod.emit('dock',i);
+    option.onclick=()=>dmod.emit('dock.pin',i);
+    function showShortcut(){
+        const assigned=dmod.get(on)>0;
+        const label=dmod.get(name);
+        if(assigned){
+            icon.classList.remove('hidden');
+            add.classList.add('hidden');
+        }else{
+            icon.classList.add('hidden');
+            add.classList.remove('hidden');
+        }
+        option.innerText=(i+1)+' · '+(assigned?'Zastąp '+label:'Wolne miejsce');
+        $('dock-name'+i).innerText=assigned?label:'Dodaj';
+    }
+    dmod.onchange(on,showShortcut);
+    dmod.onchange(name,showShortcut);
+}
+
+dmod.prop('splash.on',0);
+dmod.prop('splash.name','Aplikacja');
+dmod.prop('splash.icon','appicon');
+dmod.onchange('splash.on',()=>{
+    if(dmod.get('splash.on')>0)$('launch-card').classList.remove('hidden');
+    else $('launch-card').classList.add('hidden');
+});
+dmod.onchange('splash.name',()=>$('launch-title').innerText=dmod.get('splash.name'));
+/* every character the application may send (the font of the view has only the characters of the page and of its scripts) */
+const CHARS=' !"#$%&\'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]_abcdefghijklmnopqrstuvwxyz{|}~·…✓ĄĆĘŁŃÓŚŹŻąćęłńóśźż';
+/* PhoneUI writes the local clock and date from its UTC source. */
+dmod.prop('clock','--:--');
+dmod.prop('date','Time not set');
+dmod.onchange('clock',()=>{
+    const time=dmod.get('clock');
+    $('statusTime').innerText=time;
+    $('homeTime').innerText=time;
+    $('shadeTime').innerText=time;
+    $('lockTime').innerText=time;
+});
+dmod.onchange('date',()=>{
+    const date=dmod.get('date');
+    $('homeDate').innerText=date;
+    $('shadeDate').innerText=date;
+    $('lockDate').innerText=date;
+});
+dmod.prop('wifi',0);
+dmod.prop('q0',0);
+$('tg0').onclick=()=>dmod.emit('quick',0);
+function showWifi(){
+    const connected=dmod.get('wifi')>0;
+    const enabled=dmod.get('q0')>0;
+    if(connected)$('wifi-indicator').classList.remove('hidden');
+    else $('wifi-indicator').classList.add('hidden');
+    if(enabled)$('tg0').classList.add('on');
+    else $('tg0').classList.remove('on');
+    $('wifi-radio-state').innerText=connected?'Połączone':enabled?'Włączone':'Wyłączone';
+}
+dmod.onchange('wifi',showWifi);
+dmod.onchange('q0',showWifi);
+
+dmod.prop('battery',-1);
+dmod.prop('charging',0);
+dmod.prop('externalPower',0);
+dmod.prop('q.battery','Battery status unavailable');
+function showPowerIndicator(id,visible){
+    if(visible)$(id).classList.remove('hidden');
+    else $(id).classList.add('hidden');
+}
+function showPower(){
+    const external=dmod.get('externalPower')>0;
+    const percent=dmod.get('battery');
+    const hasPercent=!external&&percent>=0;
+    const charging=!external&&dmod.get('charging')>0;
+    showPowerIndicator('power-plug',external);
+    showPowerIndicator('power-battery',hasPercent&&!charging);
+    showPowerIndicator('power-charging',charging);
+    showPowerIndicator('power-percent',hasPercent);
+    $('power-percent').innerText=hasPercent?percent+'%':'';
+}
+function showPowerSummary(){
+    const text=dmod.get('q.battery');
+    if(dmod.get('externalPower')>0)$('power-summary').innerText='Zasilanie zewnętrzne';
+    else $('power-summary').innerText=text;
+}
+dmod.onchange('battery',showPower);
+dmod.onchange('charging',showPower);
+dmod.onchange('externalPower',showPower);
+dmod.onchange('externalPower',showPowerSummary);
+dmod.onchange('q.battery',showPowerSummary);
+
+dmod.prop('q.level',6);
+dmod.onchange('q.level',()=>{
+    if(dmod.get('q.level')<0)$('brightness').classList.add('no-brightness');
+    else $('brightness').classList.remove('no-brightness');
+});
+for(let i=1;i<=10;i++){
+    const step=$('brightness-'+i);
+    step.onclick=()=>dmod.emit('level',i);
+    dmod.onchange('q.level',()=>{
+        if(i<=dmod.get('q.level'))step.classList.add('on');
+        else step.classList.remove('on');
+    });
+}
+
+dmod.prop('n.count',0);
+dmod.onchange('n.count',()=>{
+    const count=dmod.get('n.count');
+    if(count===0){
+        $('summary').innerText='Brak powiadomień';
+        $('notes-empty').classList.remove('note-hidden');
+    }else{
+        $('notes-empty').classList.add('note-hidden');
+        if(count===1)$('summary').innerText='1 powiadomienie';
+        else if(count<5)$('summary').innerText=count+' powiadomienia';
+        else $('summary').innerText=count+' powiadomień';
+    }
+});
+function bindNotification(id){
+    const row=$(id),title=$(id+'-title'),text=$(id+'-text');
+    const kind=id+'.kind',brief=id+'.title',message=id+'.text';
+    dmod.prop(kind,0);
+    dmod.prop(brief,'Powiadomienie');
+    dmod.prop(message,'Treść powiadomienia');
+    dmod.onchange(kind,()=>{
+        if(dmod.get(kind)>0)row.classList.remove('note-hidden');
+        else row.classList.add('note-hidden');
+    });
+    dmod.onchange(brief,()=>title.innerText=dmod.get(brief));
+    dmod.onchange(message,()=>text.innerText=dmod.get(message));
+}
+for(let i=0;i<3;i++){
+    bindNotification('n'+i);
+    bindNotification('ln'+i);
+}
+
+/* the toast: a line at the bottom for two seconds (why an application did not start) */
+const toast=$('toast'),toastText=$('toast-text');let toastTimer=0;
+function hideToast(){toast.classList.add('off');toastTimer=0;}
+dmod.prop('toast','');
+dmod.onchange('toast',()=>{toastText.innerText=dmod.get('toast');toast.classList.remove('off');if(toastTimer)clearTimeout(toastTimer);toastTimer=setTimeout(hideToast,2200);});
+/* Both viewport sizes share the same results. Their geometry is fixed at conversion time. */
+const searchText=$('search-text');
+const appsViewport=$('apps-viewport'),shortViewport=$('apps-viewport-short');
+dmod.prop('search.text','');dmod.prop('search.on',0);dmod.prop('search.keyboard',0);
+function showSearchText(){
+    if(dmod.get('search.on')>0)searchText.innerText=dmod.get('search.text');
+    else if(dmod.get('dock.pick')>0)searchText.innerText='Wybierz aplikację do przypięcia';
+    else searchText.innerText='Szukaj aplikacji…';
+}
+dmod.onchange('search.text',()=>{
+    showSearchText();
+    appsViewport.scrollTop=0;
+    shortViewport.scrollTop=0;
+});
+dmod.onchange('search.on',showSearchText);
+dmod.onchange('dock.pick',showSearchText);
+dmod.onchange('search.keyboard',()=>{
+    if(dmod.get('search.keyboard')>0){
+        appsViewport.classList.add('hidden');
+        shortViewport.classList.remove('hidden');
+    }else{
+        shortViewport.classList.add('hidden');
+        appsViewport.classList.remove('hidden');
+    }
+});
+$('search').onclick=()=>dmod.emit('search');
+
+function appCell(grid,i){
+    const button=document.createElement('button');
+    const x=Math.round(([8,116,226,334][i%4])*5/3);
+    const y=Math.floor(i/4)*170;
+    button.className='app hidden';
+    const id=grid.id+'-app-'+i;
+    button.id=id;
+    button.setAttribute('style','left:'+x+'px;top:'+y+'px');
+    button.innerHTML='<img src="appicon.png" data-dmod-src="a'+i+'.icon" style="width:94px;height:94px;object-fit:none">';
+    const label=document.createElement('span');
+    label.id=id+'-label';
+    label.innerText='Aplikacja';
+    button.appendChild(label);
+    grid.appendChild(button);
+    return {button,label};
+}
+for(let i=0;i<16;i++){
+    const on='a'+i+'.on',name='a'+i+'.name';
+    dmod.prop(on,0);
+    dmod.prop(name,'Aplikacja');
+    dmod.prop('a'+i+'.icon','appicon');
+
+    const full=appCell($('apps'),i),short=appCell($('apps-short'),i);
+    dmod.onchange(on,()=>{
+        if(dmod.get(on)>0){
+            full.button.classList.remove('hidden');
+            short.button.classList.remove('hidden');
+        }else{
+            full.button.classList.add('hidden');
+            short.button.classList.add('hidden');
+        }
+    });
+    dmod.onchange(name,()=>{
+        full.label.innerText=dmod.get(name);
+        short.label.innerText=dmod.get(name);
+    });
+    function launch(){
+        if(dmod.get(on)>0&&dmod.get('dock.menu')===0)dmod.emit('launch',i);
+    }
+    function context(){
+        if(dmod.get(on)>0)dmod.emit('dock.context',i);
+        return false;
+    }
+    full.button.oncontextmenu=context;
+    short.button.oncontextmenu=context;
+    full.button.onclick=launch;
+    short.button.onclick=launch;
+}
+</script></body></html>
